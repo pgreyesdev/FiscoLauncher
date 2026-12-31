@@ -9,6 +9,8 @@ services:
     tty: true
     ports:
       - "25565:25565"
+      # Chat de voz (mod Simple Voice Chat). Sin el mod, aquí no responde nadie.
+      - "24454:24454/udp"
     volumes:
       - ./data:/data
     environment:

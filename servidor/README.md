@@ -32,7 +32,7 @@ Se juega sin cuenta de Minecraft, así que el servidor no puede comprobar quién
   un nombre es quien la elige: invita a cada uno cuando vaya a entrar.
 - Sin cuentas, la conexión no va cifrada. Nadie debe usar una contraseña que use en otro sitio.
 - Si alguien olvida la suya: `./servidor.sh consola easylogin resetpassword Nombre`
-- Solo están abiertos el puerto del juego (25565) y el del servicio de mods (8443).
+- Solo están abiertos el puerto del juego (25565), el del chat de voz (24454, UDP) y el del servicio de mods (8443).
 - Quien tiene un código para añadir mods puede ejecutar programas en el servidor y en el ordenador de
   todos los jugadores, porque eso es un mod. Dáselo solo a gente de confianza.
 

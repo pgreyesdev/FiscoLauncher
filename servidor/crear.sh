@@ -29,13 +29,15 @@ fi
 echo "==> Activando los servicios de Google Cloud (puede tardar un par de minutos)"
 gcloud services enable compute.googleapis.com iap.googleapis.com iam.googleapis.com storage.googleapis.com
 
-echo "==> Red: abiertos a internet solo el puerto del juego y el del servicio de mods"
+echo "==> Red: abiertos a internet solo los puertos del juego, del chat de voz y del servicio de mods"
 existe gcloud compute networks describe "$RED" ||
   gcloud compute networks create "$RED" --subnet-mode=custom
 existe gcloud compute networks subnets describe "$RED" --region="$REGION" ||
   gcloud compute networks subnets create "$RED" --network="$RED" --region="$REGION" --range=10.10.0.0/24
 existe gcloud compute firewall-rules describe fiscolauncher-juego ||
   gcloud compute firewall-rules create fiscolauncher-juego --network="$RED" --allow=tcp:25565 --source-ranges=0.0.0.0/0
+existe gcloud compute firewall-rules describe fiscolauncher-voz ||
+  gcloud compute firewall-rules create fiscolauncher-voz --network="$RED" --allow=udp:24454 --source-ranges=0.0.0.0/0
 existe gcloud compute firewall-rules describe fiscolauncher-mods ||
   gcloud compute firewall-rules create fiscolauncher-mods --network="$RED" --allow=tcp:8443 --source-ranges=0.0.0.0/0
 # 35.235.240.0/20 son las direcciones del túnel de Google (IAP), que exige tu cuenta.
