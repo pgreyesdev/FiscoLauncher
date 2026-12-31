@@ -1,0 +1,9 @@
+{
+  "manifestUrl": "",
+  "pack": {
+    "name": "FiscoLauncher",
+    "minecraft": "1.21.1",
+    "loader": { "type": "neoforge", "version": "21.1.269" },
+    "mods": []
+  }
+}

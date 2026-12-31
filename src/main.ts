@@ -1,0 +1,142 @@
+import { closeSync, mkdirSync, openSync } from "node:fs";
+import path from "node:path";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { offlineProfile } from "./core/auth";
+import { prepareGame } from "./core/game";
+import { windowedJava } from "./core/java";
+import { launch } from "./core/launch";
+import { cachedManifest, loadManifest, type PackManifest } from "./core/modpack";
+import { GamePaths } from "./core/paths";
+import { loadConfig, loadSettings, maxMemoryMb, MIN_MEMORY_MB, saveSettings, serverAddress } from "./core/settings";
+
+const settingsFile = path.join(app.getPath("userData"), "ajustes.json");
+const configFile = path.join(app.getAppPath(), "config", "launcher.json");
+const paths = new GamePaths(path.join(app.getPath("userData"), "juego"));
+
+let window: BrowserWindow | null = null;
+let state: "idle" | "preparing" | "running" = "idle";
+
+function send(channel: "progress" | "state" | "pack", payload: unknown): void {
+  if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
+}
+
+function setState(next: typeof state, message = "", error = false): void {
+  state = next;
+  send("state", { state, message, error });
+}
+
+function packInfo(pack: PackManifest) {
+  return { name: pack.name, minecraft: pack.minecraft, loader: pack.loader?.version };
+}
+
+async function play(): Promise<void> {
+  if (state !== "idle") return;
+  setState("preparing", "Preparando…");
+  try {
+    const settings = await loadSettings(settingsFile);
+    const profile = offlineProfile(settings.username);
+    const config = await loadConfig(configFile);
+    const url = settings.manifestUrl || config.manifestUrl;
+    const pack = url ? await loadManifest(paths, url) : config.pack;
+
+    send("pack", packInfo(pack));
+
+    let last = 0;
+    const { version, java } = await prepareGame({
+      paths,
+      pack,
+      syncMods: !!url,
+      onProgress: (done, total, label) => {
+        // Hay miles de archivos pequeños: no hace falta avisar a la ventana de cada uno.
+        if (done !== total && Date.now() - last < 50) return;
+        last = Date.now();
+        send("progress", { done, total, label });
+      },
+    });
+
+    mkdirSync(paths.logs, { recursive: true });
+    const logFile = path.join(paths.logs, "launcher.log");
+    const log = openSync(logFile, "w");
+    const child = launch(
+      {
+        paths,
+        version,
+        profile,
+        javaPath: windowedJava(java),
+        maxMemoryMb: settings.memoryMb,
+        server: serverAddress(settings, pack),
+        launcherVersion: app.getVersion(),
+      },
+      // Independiente del launcher: se puede cerrar la ventana sin cerrar la partida.
+      { detached: true, stdio: ["ignore", log, log] },
+    );
+    closeSync(log);
+    child.unref();
+    child.once("spawn", () => setState("running", "Minecraft está abierto"));
+    child.once("error", (e) => setState("idle", `No se pudo abrir Java: ${e.message}`, true));
+    child.once("exit", (code) => {
+      if (code === 0) setState("idle");
+      else setState("idle", `Minecraft se cerró con un error (código ${code}). Registro: ${logFile}`, true);
+    });
+  } catch (e) {
+    setState("idle", e instanceof Error ? e.message : String(e), true);
+  }
+}
+
+function createWindow(): void {
+  window = new BrowserWindow({
+    width: 900,
+    height: 580,
+    minWidth: 720,
+    minHeight: 500,
+    title: "FiscoLauncher",
+    backgroundColor: "#14181c",
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (e) => e.preventDefault());
+  window.on("closed", () => (window = null));
+  void window.loadFile(path.join(app.getAppPath(), "ui", "index.html"));
+}
+
+ipcMain.handle("init", async () => {
+  const config = await loadConfig(configFile);
+  const settings = await loadSettings(settingsFile);
+  const url = settings.manifestUrl || config.manifestUrl;
+  return {
+    settings,
+    pack: packInfo((url && (await cachedManifest(paths, url))) || config.pack),
+    defaultManifestUrl: config.manifestUrl,
+    memory: { min: MIN_MEMORY_MB, max: maxMemoryMb() },
+    version: app.getVersion(),
+    state,
+  };
+});
+// Los errores se devuelven como dato: Electron añade texto técnico en inglés a las excepciones.
+ipcMain.handle("save", async (_e, raw: unknown) => {
+  try {
+    return { settings: await saveSettings(settingsFile, raw) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+});
+ipcMain.handle("play", () => void play());
+ipcMain.handle("open-folder", async () => {
+  mkdirSync(paths.root, { recursive: true });
+  await shell.openPath(paths.root);
+});
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  void app.whenReady().then(createWindow);
+  app.on("activate", () => {
+    if (!window) createWindow();
+  });
+  app.on("window-all-closed", () => app.quit());
+}

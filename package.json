@@ -1,21 +1,64 @@
 {
   "name": "fiscolauncher",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Launcher propio para el servidor de Minecraft con mods",
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc",
+    "test": "tsc && node --test test/*.test.js",
     "cli": "tsc && node dist/cli.js",
-    "start": "tsc && electron ."
+    "start": "tsc && electron .",
+    "dist": "tsc && electron-builder --publish never"
   },
   "license": "MIT",
-  "dependencies": {
-    "adm-zip": "^0.5.16"
-  },
   "devDependencies": {
-    "@types/adm-zip": "^0.5.7",
     "@types/node": "^22.10.0",
-    "electron": "^33.2.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.7.0"
+  },
+  "author": "pgreyesdev",
+  "homepage": "https://github.com/pgreyesdev/FiscoLauncher",
+  "build": {
+    "appId": "dev.pgreyes.fiscolauncher",
+    "productName": "FiscoLauncher",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*.js",
+      "ui/**/*",
+      "config/**/*",
+      "package.json"
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "category": "public.app-category.games"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game"
+    }
   }
 }
