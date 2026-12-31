@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <title>FiscoLauncher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>FiscoLauncher</h1>
+    <nav role="tablist" aria-label="Secciones">
+      <button role="tab" id="tab-jugar" data-tab="jugar" aria-controls="jugar" aria-selected="true">Jugar</button>
+      <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-controls="ajustes" aria-selected="false">Ajustes</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="jugar" role="tabpanel" aria-labelledby="tab-jugar">
+      <div class="hero">
+        <p id="pack-name" class="pack-name"></p>
+        <p id="pack-version" class="muted"></p>
+      </div>
+      <form id="play-form" novalidate>
+        <label for="username">Tu nombre en el juego</label>
+        <div class="row">
+          <input id="username" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="username-help">
+          <button id="play" class="primary" type="submit">Jugar</button>
+        </div>
+        <p id="username-help" class="muted">De 3 a 16 letras, números o _. Usa siempre el mismo para conservar tu inventario.</p>
+      </form>
+      <div id="progress" hidden>
+        <div class="progress-text"><span id="progress-label"></span><span id="progress-count"></span></div>
+        <progress id="progress-bar" aria-labelledby="progress-label"></progress>
+      </div>
+      <p id="message" role="status"></p>
+    </section>
+
+    <section id="ajustes" role="tabpanel" aria-labelledby="tab-ajustes" hidden>
+      <form id="settings-form" novalidate>
+        <label for="memory">Memoria para el juego: <output id="memory-value"></output></label>
+        <input id="memory" type="range" step="512">
+
+        <label class="check"><input id="join" type="checkbox"> Entrar al servidor al abrir el juego</label>
+
+        <label for="server">Dirección del servidor</label>
+        <input id="server" type="text" spellcheck="false" placeholder="La que indique la lista de mods">
+
+        <label for="manifest">Dirección de la lista de mods</label>
+        <input id="manifest" type="text" spellcheck="false">
+
+        <div class="row">
+          <button class="primary" type="submit">Guardar</button>
+          <button id="open-folder" type="button">Abrir carpeta del juego</button>
+        </div>
+        <p id="settings-message" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <footer class="muted" id="version"></footer>
+  <script src="renderer.js"></script>
+</body>
+</html>

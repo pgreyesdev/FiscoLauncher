@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import path from "node:path";
 import type { Profile } from "./auth";
 import { activeLibraries, libraryFile } from "./minecraft";
@@ -30,7 +30,6 @@ function expandArgs(args: Argument[] | undefined, features: Record<string, boole
 export function buildCommand(o: LaunchOptions): { java: string; args: string[] } {
   const { paths, version: v, profile } = o;
   const sep = path.delimiter;
-  const clientId = v.inheritsFrom ?? v.id;
 
   const seen = new Set<string>();
   const classpath: string[] = [];
@@ -41,7 +40,7 @@ export function buildCommand(o: LaunchOptions): { java: string; args: string[] }
     seen.add(key);
     classpath.push(libraryFile(paths, lib));
   }
-  classpath.push(paths.versionJar(clientId));
+  classpath.push(paths.versionJar(v.id));
 
   const vars: Record<string, string> = {
     auth_player_name: profile.name,
@@ -55,7 +54,7 @@ export function buildCommand(o: LaunchOptions): { java: string; args: string[] }
     game_directory: paths.root,
     assets_root: paths.assets,
     assets_index_name: v.assetIndex?.id ?? v.assets ?? "",
-    natives_directory: paths.natives(clientId),
+    natives_directory: paths.natives(v.id),
     library_directory: paths.libraries,
     classpath_separator: sep,
     classpath: classpath.join(sep),
@@ -76,7 +75,7 @@ export function buildCommand(o: LaunchOptions): { java: string; args: string[] }
   return { java: o.javaPath ?? "java", args: [...jvm, v.mainClass, ...game] };
 }
 
-export function launch(o: LaunchOptions): ChildProcess {
+export function launch(o: LaunchOptions, spawnOptions: SpawnOptions = { stdio: "inherit" }): ChildProcess {
   const { java, args } = buildCommand(o);
-  return spawn(java, args, { cwd: o.paths.root, stdio: "inherit" });
+  return spawn(java, args, { cwd: o.paths.root, ...spawnOptions });
 }

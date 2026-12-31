@@ -1,12 +1,15 @@
 /**
- * Lanzador de prueba por terminal, antes de tener interfaz.
- *   npm run cli -- --user Pablo --version 1.21.1 [--dir ./.minecraft-test] [--server ip:25565] [--java ruta]
+ * Lanzador por terminal, útil para probar sin la interfaz.
+ *   npm run cli -- --user Pablo [--dir ./.minecraft-test] [--server ip:25565] [--manifest url]
+ *                  [--java ruta] [--vanilla] [--install-only]
  */
 import path from "node:path";
 import { offlineProfile } from "./core/auth";
+import { prepareGame } from "./core/game";
 import { launch } from "./core/launch";
-import { installVersion } from "./core/minecraft";
+import { loadManifest } from "./core/modpack";
 import { GamePaths } from "./core/paths";
+import { loadConfig } from "./core/settings";
 
 function arg(name: string, def?: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -16,12 +19,28 @@ function arg(name: string, def?: string): string | undefined {
 async function main() {
   const user = arg("user");
   if (!user) throw new Error("Falta --user <nombre>");
+  const profile = offlineProfile(user);
   const paths = new GamePaths(path.resolve(arg("dir", ".minecraft-test")!));
-  const version = await installVersion(paths, arg("version", "1.21.1")!, (d, t, label) => {
-    process.stdout.write(`\r${label}: ${d}/${t}   `);
-    if (d === t) process.stdout.write("\n");
+  const config = await loadConfig(path.join(__dirname, "..", "config", "launcher.json"));
+  const url = arg("manifest", config.manifestUrl);
+  let pack = url ? await loadManifest(paths, url) : config.pack;
+  if (process.argv.includes("--vanilla")) pack = { ...pack, loader: undefined };
+
+  const { version, java } = await prepareGame({
+    paths,
+    pack,
+    syncMods: !!url,
+    javaPath: arg("java"),
+    onProgress: (d, t, label) => {
+      if (!t) return console.log(label);
+      process.stdout.write(`\r${label}: ${d}/${t}   `);
+      if (d === t) process.stdout.write("\n");
+    },
   });
-  const child = launch({ paths, version, profile: offlineProfile(user), server: arg("server"), javaPath: arg("java") });
+  if (process.argv.includes("--install-only")) return console.log(`Instalado: ${version.id}`);
+
+  const child = launch({ paths, version, profile, server: arg("server"), javaPath: java });
+  child.on("error", (e) => console.error(`No se pudo abrir Java: ${e.message}`));
   child.on("exit", (code) => console.log(`Minecraft cerrado (código ${code})`));
 }
 
