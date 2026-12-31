@@ -4,6 +4,8 @@
 
 ## Instalarlo
 
+Antes, todos los jugadores deben tener el launcher que lee la lista de mods del servidor (PR 2): con uno anterior no podrán entrar.
+
 Desde Cloud Shell, en la carpeta `servidor/`:
 
 1. `./pack/aplicar.sh` copia los ajustes. Va primero para que los mods arranquen ya configurados.
@@ -42,4 +44,4 @@ Las estructuras nuevas (mazmorras, jefes) solo aparecen en zonas que nadie haya 
 
 Después de cambiar algo, repite `./pack/aplicar.sh`.
 
-El chat de voz necesita abrir el puerto UDP 24454 en la máquina y en `compose.yml`.
+El chat de voz usa el puerto UDP 24454, que abre `./crear.sh` a partir del PR 2.
