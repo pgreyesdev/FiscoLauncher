@@ -1,6 +1,6 @@
 {
   "name": "fiscolauncher",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Launcher propio para el servidor de Minecraft con mods",
   "main": "dist/main.js",
   "scripts": {

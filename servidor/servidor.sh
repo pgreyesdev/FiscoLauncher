@@ -12,6 +12,12 @@ Uso: ./servidor.sh ORDEN
   expulsar NOMBRE      ya no le deja entrar
   admin NOMBRE         lo hace administrador (solo después de que se registre en el juego)
   consola ORDEN...     manda una orden a Minecraft, por ejemplo: consola say hola
+  clave NOMBRE         crea un código para que esa persona añada mods desde el launcher
+  claves               quién tiene código
+  anular NOMBRE        su código deja de servir
+  mods                 mods añadidos y dirección de la lista para los launchers
+  importar ARCHIVO     añade de golpe una lista de mods (una línea "mod" o "mod:versión" por mod)
+  quitar-mod MOD       retira un mod (sus bloques y objetos desaparecen del mundo)
   registro             últimas líneas del registro del servidor
   reiniciar            reinicia Minecraft
   copia                hace ahora una copia del mundo
@@ -61,6 +67,19 @@ case "$orden" in
     minecraft op "$1"
     ;;
   consola) [ $# -gt 0 ] || fallo "falta la orden"; minecraft "$@" ;;
+  clave|anular) nombre_valido "${1:-}"; en_vm "sudo python3 /opt/minecraft/mods.py $orden $1" ;;
+  claves) en_vm "sudo python3 /opt/minecraft/mods.py claves" ;;
+  mods) en_vm "sudo python3 /opt/minecraft/mods.py lista; sudo python3 /opt/minecraft/mods.py direccion" ;;
+  importar)
+    [ -f "${1:-}" ] || fallo "no encuentro el archivo ${1:-}"
+    en_vm "sudo python3 /opt/minecraft/mods.py importar" < "$1"
+    ;;
+  quitar-mod)
+    [ $# -gt 0 ] || fallo "falta el mod. Míralos con: ./servidor.sh mods"
+    read -r -p "Los bloques y objetos de $1 desaparecerán del mundo. ¿Seguir? [s/N] " r
+    [[ "$r" =~ ^[sS] ]] || exit 0
+    en_vm "sudo python3 /opt/minecraft/mods.py quitar $(printf '%q' "$1")"
+    ;;
   registro) en_vm "sudo docker logs --tail 80 minecraft 2>&1 || sudo journalctl -u google-startup-scripts -n 80 --no-pager" ;;
   reiniciar) en_vm "cd /opt/minecraft && sudo docker compose restart minecraft" ;;
   copia) en_vm "sudo docker exec minecraft-copias backup now && sudo /opt/minecraft/subir-copias.sh ahora" ;;

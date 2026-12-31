@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com">
   <title>FiscoLauncher</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,6 +11,7 @@
     <h1>FiscoLauncher</h1>
     <nav role="tablist" aria-label="Secciones">
       <button role="tab" id="tab-jugar" data-tab="jugar" aria-controls="jugar" aria-selected="true">Jugar</button>
+      <button role="tab" id="tab-mods" data-tab="mods" aria-controls="mods" aria-selected="false">Mods</button>
       <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-controls="ajustes" aria-selected="false">Ajustes</button>
     </nav>
   </header>
@@ -36,6 +37,56 @@
       <p id="message" role="status"></p>
     </section>
 
+    <section id="mods" role="tabpanel" aria-labelledby="tab-mods" hidden>
+      <form id="code-form" novalidate hidden>
+        <label for="code">Código para añadir mods</label>
+        <div class="row">
+          <input id="code" type="password" autocomplete="off" spellcheck="false" aria-describedby="code-help">
+          <button class="primary" type="submit">Entrar</button>
+        </div>
+        <p id="code-help" class="muted" role="status">Te lo da el dueño del servidor. Para jugar no hace falta: los mods se descargan solos.</p>
+      </form>
+
+      <div id="mods-panel" hidden>
+        <div id="job" class="card" hidden>
+          <p id="job-title" class="strong"></p>
+          <p id="job-message" role="status"></p>
+          <progress id="job-bar" aria-labelledby="job-title"></progress>
+        </div>
+
+        <div id="review" class="card" hidden>
+          <h2 tabindex="-1" id="review-title">Se añadirá esto</h2>
+          <ul id="review-list"></ul>
+          <p id="review-note"></p>
+          <div class="row">
+            <button id="review-ok" class="primary" type="button"></button>
+            <button id="review-cancel" type="button">Volver</button>
+          </div>
+        </div>
+
+        <div id="browse">
+          <form id="search-form" role="search">
+            <label for="search">Buscar mods en Modrinth</label>
+            <div class="row">
+              <input id="search" type="text" autocomplete="off" spellcheck="false">
+              <button type="submit">Buscar</button>
+            </div>
+          </form>
+          <ul id="results"></ul>
+        </div>
+        <p id="mods-message" role="status"></p>
+        <details>
+          <summary id="installed-title"></summary>
+          <ul id="installed"></ul>
+        </details>
+        <p class="muted"><span id="code-owner"></span> <button id="code-forget" class="link" type="button">Usar otro código</button></p>
+        <div id="chosen" class="chosen" hidden>
+          <span id="chosen-text"></span>
+          <button id="chosen-review" class="primary" type="button">Continuar</button>
+        </div>
+      </div>
+    </section>
+
     <section id="ajustes" role="tabpanel" aria-labelledby="tab-ajustes" hidden>
       <form id="settings-form" novalidate>
         <label for="memory">Memoria para el juego: <output id="memory-value"></output></label>
@@ -59,5 +110,6 @@
   </main>
   <footer class="muted" id="version"></footer>
   <script src="renderer.js"></script>
+  <script src="mods.js"></script>
 </body>
 </html>

@@ -171,7 +171,7 @@ test("manifiesto: usa la copia guardada solo para la misma dirección", async ()
 
 test("ajustes: valores por defecto, límites y servidor", () => {
   const s = normalizeSettings({ memoryMb: 99999, username: " Pablo " }, 8192);
-  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, server: "", manifestUrl: "" });
+  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, server: "", manifestUrl: "", modCode: "" });
   const withServer = { ...pack, server: { host: "mc.x.es" } };
   assert.equal(serverAddress(s, withServer), "mc.x.es:25565");
   assert.equal(serverAddress({ ...s, server: "otro" }, withServer), "otro");

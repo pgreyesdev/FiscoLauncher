@@ -1,13 +1,14 @@
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { addMods, reviewMods, searchMods, serverStatus } from "./core/addmods";
 import { offlineProfile } from "./core/auth";
 import { prepareGame } from "./core/game";
 import { windowedJava } from "./core/java";
 import { launch } from "./core/launch";
 import { cachedManifest, loadManifest, type PackManifest } from "./core/modpack";
 import { GamePaths } from "./core/paths";
-import { loadConfig, loadSettings, maxMemoryMb, MIN_MEMORY_MB, saveSettings, serverAddress } from "./core/settings";
+import { loadConfig, loadSettings, manifestAddress, maxMemoryMb, MIN_MEMORY_MB, saveSettings, serverAddress } from "./core/settings";
 
 const settingsFile = path.join(app.getPath("userData"), "ajustes.json");
 const configFile = path.join(app.getAppPath(), "config", "launcher.json");
@@ -36,7 +37,7 @@ async function play(): Promise<void> {
     const settings = await loadSettings(settingsFile);
     const profile = offlineProfile(settings.username);
     const config = await loadConfig(configFile);
-    const url = settings.manifestUrl || config.manifestUrl;
+    const url = manifestAddress(settings, config);
     const pack = url ? await loadManifest(paths, url) : config.pack;
 
     send("pack", packInfo(pack));
@@ -103,7 +104,7 @@ function createWindow(): void {
 ipcMain.handle("init", async () => {
   const config = await loadConfig(configFile);
   const settings = await loadSettings(settingsFile);
-  const url = settings.manifestUrl || config.manifestUrl;
+  const url = manifestAddress(settings, config);
   return {
     settings,
     pack: packInfo((url && (await cachedManifest(paths, url))) || config.pack),
@@ -114,13 +115,22 @@ ipcMain.handle("init", async () => {
   };
 });
 // Los errores se devuelven como dato: Electron añade texto técnico en inglés a las excepciones.
-ipcMain.handle("save", async (_e, raw: unknown) => {
-  try {
-    return { settings: await saveSettings(settingsFile, raw) };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
-  }
-});
+function handle(channel: string, fn: (arg: unknown) => Promise<unknown>): void {
+  ipcMain.handle(channel, async (_e, arg: unknown) => {
+    try {
+      return { ok: await fn(arg) };
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+  });
+}
+const modCode = async () => (await loadSettings(settingsFile)).modCode;
+
+handle("save", (raw) => saveSettings(settingsFile, raw));
+handle("mods-search", async (query) => searchMods(String(query), (await loadConfig(configFile)).pack.minecraft));
+handle("mods-status", async () => serverStatus(await modCode()));
+handle("mods-review", async (ids) => reviewMods(await modCode(), ids));
+handle("mods-add", async (ids) => addMods(await modCode(), ids));
 ipcMain.handle("play", () => void play());
 ipcMain.handle("open-folder", async () => {
   mkdirSync(paths.root, { recursive: true });

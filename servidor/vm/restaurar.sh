@@ -17,6 +17,8 @@ mkdir data.nueva
 tar -xzf "$tgz" -C data.nueva
 chown -R 1000:1000 data.nueva
 
+exec 9> .cambios.lock
+flock 9
 docker compose down
 antes="data.antes-$(date +%Y%m%d-%H%M%S)"
 mv data "$antes"

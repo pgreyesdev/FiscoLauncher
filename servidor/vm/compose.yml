@@ -14,8 +14,8 @@ services:
     environment:
       EULA: "TRUE"
       TYPE: NEOFORGE
-      VERSION: "1.21.1"
-      NEOFORGE_VERSION: "21.1.269"
+      VERSION: &minecraft "1.21.1"
+      NEOFORGE_VERSION: &neoforge "21.1.269"
       MEMORY: ${MEMORIA}
       USE_AIKAR_FLAGS: "true"
       TZ: Europe/Madrid
@@ -59,4 +59,31 @@ services:
       # NeoForge no: se vuelve a instalar solo al restaurar (por eso se excluyen sus marcas de "ya instalado").
       EXCLUDES: "./cache,./logs,./libraries,./.neoforge-manifest.json,./.run-neoforge.env,*.tmp"
       TZ: Europe/Madrid
+    logging: *registro
+
+  # Para añadir mods desde el launcher. Se ve desde internet: no tiene acceso a Minecraft, a la consola
+  # ni a Docker. Solo deja la petición en cola/, y la instala mods.py desde fuera.
+  mods:
+    image: node:22-alpine
+    container_name: minecraft-mods
+    restart: unless-stopped
+    init: true
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./mods-web.js:/app/mods-web.js:ro
+      - ./mods/config:/config:ro
+      - ./data/fiscolauncher:/lista:ro
+      - ./mods/cola:/cola
+    command: node /app/mods-web.js
+    environment:
+      MINECRAFT: *minecraft
+      NEOFORGE: *neoforge
+      # Identificadores en Modrinth de los mods de MODRINTH_PROJECTS (EasyLogin).
+      DE_SERIE: VYmP7iH5
     logging: *registro

@@ -8,6 +8,7 @@ function showTab(name) {
     const active = tab.dataset.tab === name;
     tab.setAttribute("aria-selected", String(active));
     $(tab.dataset.tab).hidden = !active;
+    if (active) $(tab.dataset.tab).dispatchEvent(new Event("show"));
   }
 }
 
@@ -48,7 +49,7 @@ function showPack({ name, minecraft, loader }) {
 
 async function save(changes) {
   const res = await api.save({ ...settings, ...changes });
-  if (res.settings) settings = res.settings;
+  if (res.ok) settings = res.ok;
   return res.error;
 }
 

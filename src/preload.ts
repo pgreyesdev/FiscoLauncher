@@ -4,6 +4,10 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("fisco", {
   init: () => ipcRenderer.invoke("init"),
   save: (settings: unknown) => ipcRenderer.invoke("save", settings),
+  searchMods: (query: string) => ipcRenderer.invoke("mods-search", query),
+  modsStatus: () => ipcRenderer.invoke("mods-status"),
+  reviewMods: (ids: string[]) => ipcRenderer.invoke("mods-review", ids),
+  addMods: (ids: string[]) => ipcRenderer.invoke("mods-add", ids),
   play: () => ipcRenderer.invoke("play"),
   openFolder: () => ipcRenderer.invoke("open-folder"),
   onProgress: (fn: (p: unknown) => void) => ipcRenderer.on("progress", (_e, p) => fn(p)),

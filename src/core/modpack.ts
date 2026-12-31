@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { downloadAll, fetchJson, type ProgressFn } from "./download";
 import { GamePaths } from "./paths";
+import { parsePinned, requestPinned } from "./pinned";
 
 /** Manifiesto que publicas tú (por ejemplo en la MV del servidor) y que el launcher lee al arrancar. */
 export interface PackManifest {
@@ -61,7 +62,8 @@ export async function cachedManifest(paths: GamePaths, url: string): Promise<Pac
 export async function loadManifest(paths: GamePaths, url: string): Promise<PackManifest> {
   let data: unknown;
   try {
-    data = await fetchJson<unknown>(url);
+    const pinned = parsePinned(url);
+    data = pinned ? await requestPinned<unknown>(pinned, pinned.url.pathname + pinned.url.search) : await fetchJson<unknown>(url);
   } catch (e) {
     const saved = await cachedManifest(paths, url);
     if (!saved) throw e;

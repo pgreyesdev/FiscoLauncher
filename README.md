@@ -13,11 +13,14 @@ El jugador escribe su nombre y pulsa **Jugar**: el launcher descarga Java 21, Mi
 - [x] Descargar Java 21 automáticamente
 - [x] Interfaz con Electron
 - [x] Instaladores para Windows, macOS y Linux
-- [ ] Añadir mods al servidor desde el launcher
+- [x] Añadir mods al servidor desde el launcher
 - [ ] Login con Microsoft (opcional)
 
+## Añadir mods
+Quien tenga un código del dueño puede buscar mods de Modrinth en la pestaña **Mods** y añadirlos. El servidor hace una copia del mundo, se reinicia y comprueba que arranca. Si no arranca, los quita. A los demás jugadores se les descargan al pulsar **Jugar**. Cómo dar y anular códigos está en [servidor/README.md](servidor/README.md).
+
 ## Conectarlo a tu servidor
-Lo que viene de serie para todos los jugadores está en `config/launcher.json`. Cuando exista el servidor, pon en `manifestUrl` la dirección del manifiesto y vuelve a generar los instaladores. Cada jugador puede cambiar esa dirección y la del servidor en **Ajustes**.
+Lo que viene de serie para todos los jugadores está en `config/launcher.json`. Pon en `manifestUrl` la dirección que da `./servidor.sh mods` (el servidor crea el manifiesto solo) y vuelve a generar los instaladores. Cada jugador puede cambiar esa dirección y la del servidor en **Ajustes**.
 
 El manifiesto es un JSON como este:
 
@@ -36,7 +39,7 @@ El manifiesto es un JSON como este:
 - La versión de NeoForge debe ser la misma que la del servidor.
 - Con manifiesto, la carpeta `mods/` queda siempre igual que la lista: se borran los `.jar` que no estén en ella. Sin manifiesto, no se toca.
 - Si el manifiesto no responde, se usa la última copia descargada.
-- Sirve el manifiesto por HTTPS si puedes: los mods son programas que se ejecutan en el ordenador de cada jugador.
+- Si la dirección termina en `#sha256=…`, el launcher solo acepta el servidor que tenga ese certificado. Así va cifrado sin necesitar un dominio. Sin eso, sirve el manifiesto por HTTPS si puedes: los mods son programas que se ejecutan en el ordenador de cada jugador.
 - Al ser sin cuenta, el servidor necesita `online-mode=false`, y entonces cualquiera puede entrar con el nombre de otro. Conviene protegerlo (por ejemplo, con un mod de contraseña).
 
 ## Desarrollo
@@ -74,6 +77,8 @@ En la carpeta de datos de la aplicación (`%APPDATA%\fiscolauncher` en Windows, 
 - `src/core/neoforge.ts`: instalador de NeoForge en modo consola
 - `src/core/minecraft.ts`: versiones de Mojang, librerías, assets y herencia de versiones
 - `src/core/modpack.ts`: manifiesto del pack y sincronización de mods
+- `src/core/addmods.ts`: búsqueda en Modrinth y peticiones al servicio de mods
+- `src/core/pinned.ts`: conexión cifrada con el servidor comprobando su certificado
 - `src/core/launch.ts`: construye el comando de Java
 - `src/core/settings.ts`: ajustes del jugador y configuración de serie
 - `src/core/auth.ts`: perfil sin cuenta (UUID v3 de "OfflinePlayer:nombre")
