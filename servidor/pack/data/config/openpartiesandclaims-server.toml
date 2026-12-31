@@ -1,0 +1,22 @@
+# Facciones de una o dos personas. Lo que no aparece aquí se queda con el valor de serie.
+[serverConfig]
+	defaultLanguage = "en_us" # el mod no trae español; con otro idioma el servidor no arranca
+	primaryPartySystem = "default"
+	permissionSystem = "permission_api"
+	# Los jugadores no pueden cambiar nada que haga su base imposible de asaltar.
+	playerConfigurablePlayerConfigOptions = ["claims.protectClaimedChunks", "claims.name", "claims.color", "claims.protection.exceptions.fullAccess", "claims.protection.exceptions.buttonsByProjectiles", "claims.protection.exceptions.platesByPlayers", "claims.protection.exceptions.canClaimNextTo", "parties.name", "parties.shareLocationWithParty", "parties.receiveLocationsFromParty"]
+	[serverConfig.parties]
+		maxPartyMembers = 2
+		maxPartyAllies = 0
+		partyExpirationTime = 1440
+	[serverConfig.claims]
+		# Trozos de 16x16 bloques por jugador: 25 en solitario, 50 entre dos.
+		maxPlayerClaims = 25
+		maxPlayerClaimForceloads = 0
+		# Las bases de quien lleva 30 días sin entrar quedan libres.
+		playerClaimsExpirationTime = 720
+		[serverConfig.claims.protection]
+			forcedBlockProtectionExceptionList = ["minecraft:crafting_table", "anything$minecraft:ender_chest", "anything$lightmanscurrency:atm", "anything$lightmanscurrency:terminal"]
+			itemUseProtectionExceptionList = ["minecraft:firework_rocket", "minecraft:tnt"]
+			# "Mercaderes" permite comerciar llevando algo en la mano. Solo está activado en el spawn.
+			entityProtectionOptionalExceptionGroups = ["anything$Mercaderes{minecraft:villager}", "Traders{minecraft:villager, minecraft:wandering_trader}", "hand$Item_Frames{minecraft:item_frame}", "break$Livestock{minecraft:cow, minecraft:mooshroom, minecraft:sheep, minecraft:chicken, minecraft:pig, minecraft:rabbit, minecraft:goat}", "Armor_Stands{minecraft:armor_stand}", "Players{minecraft:player}"]

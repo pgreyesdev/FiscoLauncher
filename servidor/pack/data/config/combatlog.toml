@@ -1,0 +1,13 @@
+[combat]
+	duration_seconds = 30
+	self_damage = false
+	fire_damage = false
+[restrictions]
+	# En combate no se puede huir volando con élitros.
+	elytra = true
+[messages]
+	in_combat = "Estás en combate: si te desconectas, mueres. Quedan {timeLeft} s"
+	out_of_combat = "Ya no estás en combate"
+	blocked_command = "No puedes usar esa orden en combate"
+	blocked_block = "No puedes usar esto en combate"
+	disconnect_death = "{player} se desconectó en pleno combate"

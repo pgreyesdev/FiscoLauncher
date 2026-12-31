@@ -1,0 +1,65 @@
+# Conjunto de mods de facciones PvP para NeoForge 1.21.1 (una línea por mod: slug:id_de_version).
+# Está probado en conjunto con estas versiones exactas. EasyLogin no aparece porque ya viene con el servidor.
+# Iron's Spells se queda en la 3.16.5: la 4.x necesita un mod que no está en Modrinth.
+
+# Facciones y PvP
+open-parties-and-claims:ZekDWLzZ  # Open Parties and Claims neoforge-1.21.1-0.34.1
+opacpvp:6AhVNkOg  # Open Parties and Claims PvP Support 1.0.1
+combatlog:ghOCqn8r  # Combatlog 2.8.8-neoforge+1.21.1
+
+# Botín, jefes y magia
+apotheosis:HmPKjBaR  # Apotheosis 1.21.1-8.9.1
+l_enders-cataclysm:PsPYpoCC  # L_Ender's Cataclysm 3.33
+irons-spells-n-spellbooks:ZRR0xe46  # Iron's Spells 'n Spellbooks 1.21.1-3.16.5
+simply-swords:nS0Yahr5  # Simply Swords 1.70.2-1.21.1
+better-combat:VhIOvcXP  # Better Combat 2.4.0+1.21.1-neoforge
+artifacts:lMfuK0o7  # Artifacts 13.2.5
+
+# Exploración
+when-dungeons-arise:XIRJSFQ0  # When Dungeons Arise 2.1.68
+yungs-better-dungeons:D6aZn0Em  # YUNG's Better Dungeons 1.21.1-NeoForge-5.1.4
+lootr:ptToQiRD  # Lootr 1.21.1-1.11.38.128
+
+# Dinero y comercio
+lightmans-currency:XMHRtEIk  # Lightman's Currency 1.21-2.3.0.6
+
+# Comodidad
+jei:Eynzc0hl  # Just Enough Items (JEI) 19.76.1.484
+jade:eYz2YBGT  # Jade 🔍 15.10.6+neoforge
+sophisticated-backpacks:kjwyZxEq  # Sophisticated Backpacks 1.21.1-3.26.30.2330
+simple-voice-chat:2s7zUspF  # Simple Voice Chat neoforge-1.21.1-2.6.22
+xaeros-world-map:SnQ4SoDe  # Xaero's World Map neoforge-1.21.1-1.47.0
+
+# Rendimiento y administración
+lithium:DDUrRVCA  # Lithium mc1.21.1-0.15.4-neoforge
+ferrite-core:x7kQWVju  # FerriteCore 7.0.3-neoforge
+modernfix:sKWZJdbL  # ModernFix 5.29.2+mc1.21.1
+sodium:npJ9iftz  # Sodium mc1.21.1-0.8.15-neoforge
+chunky:LuFhm4eU  # Chunky 1.4.23
+spark:v5qtqRQi  # spark 1.10.124-neoforge
+
+# Ajustes propios (kubejs/)
+kubejs:GDXCpKlp  # KubeJS 2101.7.2-build.381
+
+# Dependencias
+apothic-attributes:64fZbLnj  # Apothic Attributes 1.21.1-2.11.0
+apothic-enchanting:JAQJkLJ1  # Apothic-Enchanting 1.21.1-1.6.4
+apothic-spawners:76Dv4dNT  # Apothic-Spawners 1.21.1-1.4.1
+architectury-api:xGfBrBzj  # Architectury API 13.0.12+neoforge
+better-advanced-tooltips:uPFbnD32  # Better Advanced Tooltips 2101.1.0-build.5
+cloth-config:hKRoaPL6  # Cloth Config API 15.0.166+neoforge
+curios:8lywiRts  # Curios API 9.6.1+1.21.1
+fzzy-config:jRuOkBAG  # Fzzy Config 0.7.7+fix1+1.21+neoforge
+geckolib:k7D9pAsm  # Geckolib 4.9.6
+irons-lib:pocbypzL  # Iron's Lib 1.21.1-2.5.1
+kotlin-for-forge:v0NdfFtE  # Kotlin for Forge 5.14.0
+lionfish-api:fTRMVgyZ  # Lionfish-API 3.1
+mezzconfig:SRjy4ICI  # MezzConfig 0.7.6
+necronomicon:4iO8Tbfj  # Necronomicon API 1.6.0+1.21
+patchouli:BIogJv2D  # Patchouli 1.21.1-93-neoforge
+placebo:B5zbSVlT  # Placebo 1.21.1-9.9.4
+playeranimator:HJZB6bmA  # playerAnimator 2.0.4+1.21.1-forge
+rhino:cQ4POTah  # Rhino 2101.2.7-build.85+Rhino-1.21
+simply-tooltips:Zb6dytvm  # Simply Tooltips 0.1.5
+sophisticated-core:K13jerwk  # Sophisticated Core 1.21.1-1.5.56.2579
+yungs-api:2prKITKh  # YUNG's API 1.21.1-NeoForge-5.1.9

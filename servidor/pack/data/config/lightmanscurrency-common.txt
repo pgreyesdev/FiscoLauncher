@@ -1,0 +1,13 @@
+# Economía: el dinero sale de matar monstruos, de cofres y de vender a los mercaderes.
+[crafting]
+	[crafting.coin_mint]
+		canCraftCoinMint=false
+		canMint=false
+		canMelt=false
+[loot]
+	[loot.entities]
+		allowFakePlayerDrops=false
+		[loot.entities.lists]
+			BossT4=["minecraft:warden","irons_spellbooks:dead_king","cataclysm:ender_golem","cataclysm:the_prowler"]
+			BossT5=["minecraft:ender_dragon","irons_spellbooks:fire_boss","cataclysm:ender_guardian","cataclysm:netherite_monstrosity","cataclysm:the_harbinger","cataclysm:clawdian"]
+			BossT6=["minecraft:wither","cataclysm:ignis","cataclysm:the_leviathan","cataclysm:ancient_remnant","cataclysm:maledictus","cataclysm:scylla"]

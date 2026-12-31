@@ -51,3 +51,4 @@ Se copia el mundo, los mods y la configuración cada 6 horas a un bucket, donde 
 - `crear.sh`: crea la red, la IP, el bucket y la máquina
 - `servidor.sh`: órdenes del día a día
 - `vm/`: lo que se ejecuta dentro de la máquina (`compose.yml` tiene los ajustes de Minecraft)
+- `pack/`: mods de facciones PvP, sus ajustes y el spawn con mercaderes ([guía](pack/README.md))
