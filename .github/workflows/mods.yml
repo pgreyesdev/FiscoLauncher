@@ -1,0 +1,55 @@
+name: Mods sin launcher
+
+# Publica la lista de mods del servidor para quien no usa FiscoLauncher, siempre en la misma dirección:
+# https://github.com/pgreyesdev/FiscoLauncher/releases/tag/mods
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mods.yml
+      - herramientas/mods-sin-launcher.js
+      - config/launcher.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: mods
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc
+      - id: lista
+        run: node herramientas/mods-sin-launcher.js salida
+      - name: Publicar si ha cambiado
+        if: steps.lista.outputs.huella
+        env:
+          HUELLA: ${{ steps.lista.outputs.huella }}
+          A_MANO: ${{ github.event_name != 'schedule' }}
+        run: |
+          if gh release view mods >/dev/null 2>&1; then
+            if [ "$A_MANO" = false ] && gh release view mods --json body --jq .body | grep -q "lista:$HUELLA"; then
+              echo "La lista no ha cambiado"
+              exit 0
+            fi
+            # Primero el archivo: si falla, la huella de la página sigue siendo la antigua y se repite.
+            gh release upload mods salida/FiscoLauncher-mods.mrpack --clobber
+            gh release edit mods --notes-file salida/pagina.md
+          else
+            # Como "prerelease" no puede pasar por la última versión del launcher, que es la que busca el actualizador.
+            gh release create mods salida/FiscoLauncher-mods.mrpack --prerelease --target "$GITHUB_SHA" \
+              --title "Mods del servidor (sin FiscoLauncher)" --notes-file salida/pagina.md
+          fi

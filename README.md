@@ -45,6 +45,9 @@ El manifiesto es un JSON como este:
 ## Discord
 El servidor de Discord se prepara con un programa: [discord/README.md](discord/README.md).
 
+## Jugar sin FiscoLauncher
+En [Mods del servidor](https://github.com/pgreyesdev/FiscoLauncher/releases/tag/mods) están la versión, todos los mods y un `.mrpack` para Modrinth App o Prism Launcher. GitHub Actions lee la lista del servidor cada media hora y actualiza esa página si ha cambiado (`.github/workflows/mods.yml`). Si el servidor está apagado, se queda la última. GitHub pausa esa tarea si pasan 60 días sin cambios en el repositorio: se reactiva en la pestaña Actions.
+
 ## Desarrollo
 Necesitas Node 22 o posterior.
 

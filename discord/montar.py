@@ -51,13 +51,13 @@ ROLES = [
 ]
 
 # acceso: "todos", "lectura" (solo escribe el equipo) o "equipo" (solo lo ve el equipo).
-# texto: archivo de textos/ que el dueño copia y publica en ese canal.
+# textos: archivos de textos/ que el dueño copia y publica en ese canal.
 CANALES = [
     ("📌 Información", "lectura", [
-        {"name": "📜・reglas", "topic": "Léelas antes de jugar.", "texto": "reglas.md"},
+        {"name": "📜・reglas", "topic": "Léelas antes de jugar.", "textos": ["reglas.md"]},
         {"name": "📢・anuncios", "topic": "Novedades del servidor."},
-        {"name": "🚀・cómo-entrar", "topic": "De cero a estar jugando.", "texto": "como-entrar.md"},
-        {"name": "📖・guía", "topic": "Facciones, asaltos, monedas y comandos.", "texto": "guia.md"},
+        {"name": "🚀・cómo-entrar", "topic": "De cero a estar jugando.", "textos": ["como-entrar.md", "sin-launcher.md"]},
+        {"name": "📖・guía", "topic": "Facciones, asaltos, monedas y comandos.", "textos": ["guia.md"]},
     ]),
     ("💬 Comunidad", "todos", [
         {"name": "💬・general", "topic": "Para hablar de lo que sea."},
@@ -71,7 +71,7 @@ CANALES = [
     ]),
     ("🛟 Ayuda", "todos", [
         {"name": "🎫・pedir-acceso", "topic": "Pide aquí que te inviten. Nunca escribas tu contraseña.",
-         "texto": "pedir-acceso.md"},
+         "textos": ["pedir-acceso.md"]},
         {"name": "🔧・soporte", "topic": "Problemas con el launcher o el servidor. Nunca escribas tu contraseña."},
     ]),
     ("🔊 Voz", "todos", [
@@ -183,7 +183,7 @@ def preparar_canales(api, servidor, moderador):
         categoria = asegurar({"name": nombre, "type": CATEGORIA, "permission_overwrites": reglas})
         orden.append({"id": categoria, "position": len(orden)})
         for canal in canales:
-            datos = {k: v for k, v in canal.items() if k != "texto"}
+            datos = {k: v for k, v in canal.items() if k != "textos"}
             datos.setdefault("type", TEXTO)
             datos.update(parent_id=categoria, permission_overwrites=reglas)
             ids[clave(canal["name"]), datos["type"]] = canal_id = asegurar(datos)
@@ -299,8 +299,8 @@ def main():
     print("\nPublica tú los textos, para poder editarlos cuando quieras. Copia cada uno en su canal:")
     for _, _, canales in CANALES:
         for canal in canales:
-            if "texto" in canal:
-                print(f"  {canal['name']}: {TEXTOS}{canal['texto']}")
+            for texto in canal.get("textos", []):
+                print(f"  {canal['name']}: {TEXTOS}{texto}")
 
 
 if __name__ == "__main__":
