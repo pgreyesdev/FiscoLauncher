@@ -27,6 +27,9 @@ $cache = (Select-String -Path $config -Pattern "updaterCacheDirName: (.+)").Matc
 Set-Content $config "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: $cache"
 $web = Start-Process python -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "-d", "release-nueva" -PassThru -RedirectStandardError web.log -RedirectStandardOutput web-salida.log
 try {
+  Esperar "servida la $nueva" 60 {
+    try { (Invoke-WebRequest "http://127.0.0.1:8123/latest.yml" -TimeoutSec 2).StatusCode -eq 200 } catch { $false }
+  }
   Start-Process $exe -RedirectStandardOutput launcher.log -RedirectStandardError launcher-errores.log
   $pendiente = "$env:LOCALAPPDATA\$cache\pending\update-info.json"
   Esperar "descargada la $nueva" 120 { Test-Path $pendiente }
