@@ -32,7 +32,7 @@ services:
       MOTD: FiscoLauncher
       MAX_PLAYERS: 20
       DIFFICULTY: normal
-      VIEW_DISTANCE: 8
+      VIEW_DISTANCE: 12
       SIMULATION_DISTANCE: 6
       SPAWN_PROTECTION: 0
       ALLOW_FLIGHT: "true"
