@@ -42,6 +42,9 @@ El manifiesto es un JSON como este:
 - Si la dirección termina en `#sha256=…`, el launcher solo acepta el servidor que tenga ese certificado. Así va cifrado sin necesitar un dominio. Sin eso, sirve el manifiesto por HTTPS si puedes: los mods son programas que se ejecutan en el ordenador de cada jugador.
 - Al ser sin cuenta, el servidor necesita `online-mode=false`, y entonces cualquiera puede entrar con el nombre de otro. Conviene protegerlo (por ejemplo, con un mod de contraseña).
 
+## Discord
+El servidor de Discord se prepara con un programa: [discord/README.md](discord/README.md).
+
 ## Desarrollo
 Necesitas Node 22 o posterior.
 
