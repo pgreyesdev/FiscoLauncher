@@ -19,6 +19,7 @@ artifacts:lMfuK0o7  # Artifacts 13.2.5
 when-dungeons-arise:XIRJSFQ0  # When Dungeons Arise 2.1.68
 yungs-better-dungeons:D6aZn0Em  # YUNG's Better Dungeons 1.21.1-NeoForge-5.1.4
 lootr:ptToQiRD  # Lootr 1.21.1-1.11.38.128
+epic-structures-villages:K0ZGj4xI  # Epic Structures: Villages 2.0.1 (el pueblo del spawn)
 
 # Dinero y comercio
 lightmans-currency:XMHRtEIk  # Lightman's Currency 1.21-2.3.0.6

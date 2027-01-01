@@ -1,8 +1,7 @@
-# Monta el spawn entero donde está quien la ejecuta: /function fisco:spawn
-execute align xyz positioned ~.5 ~ ~.5 run function fisco:plaza
-execute align xyz positioned ~.5 ~ ~.5 run function fisco:mercaderes
-setworldspawn ~ ~ ~
-gamerule spawnRadius 2
-kill @e[type=minecraft:item,distance=..24,nbt={Item:{id:"minecraft:lantern"}}]
-# La protección no se puede lanzar desde una función: la tiene que pedir un administrador con un clic.
-tellraw @s {"text":"[Pulsa aquí para proteger el spawn]","color":"green","bold":true,"clickEvent":{"action":"run_command","value":"/oclaims server claim ~-40 ~-40 ~40 ~40"}}
+# Prepara el pueblo del spawn: punto de aparición, cajero, cofre de ender y mercaderes.
+# Las coordenadas son las del pueblo que sale con la semilla de instalar.sh. En otro mundo no sirven.
+setworldspawn 2818 70 -697 -90
+gamerule spawnRadius 0
+setblock 2804 70 -699 minecraft:ender_chest[facing=south]
+setblock 2805 70 -699 lightmanscurrency:atm[facing=south]
+function fisco:mercaderes

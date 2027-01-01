@@ -47,7 +47,7 @@ Se copia el mundo, los mods y la configuración cada 6 horas a un bucket, donde 
 
 ## Archivos
 
-- `pack/`: mods de facciones PvP, sus ajustes y el spawn con mercaderes ([guía](pack/README.md))
+- `pack/`: mods de facciones PvP, sus ajustes y el pueblo del spawn con mercaderes ([guía](pack/README.md))
 - `config.sh`: región, disco y tipos de máquina
 - `crear.sh`: crea la red, la IP, el bucket y la máquina
 - `servidor.sh`: órdenes del día a día

@@ -1,22 +1,25 @@
 # Facciones PvP en solitario o en dúo
 
-46 mods para NeoForge 1.21.1, probados juntos, con sus ajustes y un spawn con mercaderes.
+47 mods para NeoForge 1.21.1, probados juntos, con sus ajustes y un pueblo medieval como spawn, con mercaderes.
 
 ## Instalarlo
 
 Antes, todos los jugadores deben tener el launcher que lee la lista de mods del servidor (PR 2): con uno anterior no podrán entrar.
 
-Desde Cloud Shell, en la carpeta `servidor/`:
+Desde Cloud Shell, en la carpeta `servidor/`, cuando no juegue nadie:
 
-1. `./pack/aplicar.sh` copia los ajustes. Va primero para que los mods arranquen ya configurados.
-2. `./servidor.sh importar pack/mods.txt` instala los mods en el servidor y en los launchers.
+1. `./servidor.sh importar pack/mods.txt` instala los mods en el servidor y en los launchers.
    Esta orden la trae el servicio de mods (PR 2).
-3. Entra al juego como administrador, ponte donde quieras el centro de la plaza y escribe
-   `/function fisco:spawn`. Después abre el chat y pulsa **[Pulsa aquí para proteger el spawn]**.
+2. `./pack/aplicar.sh --mundo-nuevo` copia los ajustes y empieza un mundo nuevo con el pueblo, los
+   mercaderes y la protección ya puestos. Antes hace una copia de seguridad.
 
-**Ojo con el paso 3:** allana 31x31 bloques y 8 de alto, y no se puede deshacer. Hazlo en un sitio sin nada construido.
+El mundo anterior no se borra: se queda en la máquina, en `/opt/minecraft/mundo.antes-FECHA`. Los jugadores
+invitados, los administradores y las contraseñas se mantienen; inventarios, construcciones y facciones empiezan de cero.
+Para volver atrás del todo, mods incluidos, usa `./servidor.sh copias` y `./servidor.sh restaurar ARCHIVO`.
 
-Las estructuras nuevas (mazmorras, jefes) solo aparecen en zonas que nadie haya visitado todavía.
+El pueblo lo genera el mod [Epic Structures: Villages](https://modrinth.com/datapack/epic-structures-villages)
+en x 2818, z -697, siempre igual con la semilla que pone `instalar.sh`. Si cambias la semilla o la versión de ese mod,
+habrá que buscar otro pueblo y cambiar las coordenadas.
 
 ## Cómo se juega
 
@@ -36,12 +39,12 @@ Las estructuras nuevas (mazmorras, jefes) solo aparecen en zonas que nadie haya 
 
 ## Cambiar cosas
 
-- Precios y mercaderes: `datapack/fisco/data/fisco/function/mercaderes.mcfunction`. Para recolocarlos sin rehacer
-  la plaza, ponte en el centro y escribe `/function fisco:mercaderes`.
+- Precios y mercaderes: `datapack/fisco/data/fisco/function/mercaderes.mcfunction`. Después de aplicarlo, entra
+  como administrador, ve al mercado y escribe `/function fisco:mercaderes`.
 - Tamaño de las facciones y terreno: `data/config/openpartiesandclaims-server.toml`
 - Daño máximo por golpe: `data/kubejs/startup_scripts/dano_pvp.js`
 - Protección del spawn: `data/serverconfig/openpartiesandclaims-server-claim-config.toml`
 
-Después de cambiar algo, repite `./pack/aplicar.sh`.
+Después de cambiar algo, repite `./pack/aplicar.sh` (sin `--mundo-nuevo`, para conservar el mundo).
 
 El chat de voz usa el puerto UDP 24454, que abre `./crear.sh` a partir del PR 2.
