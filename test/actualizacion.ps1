@@ -25,15 +25,20 @@ $config = "$dir\resources\app-update.yml"
 if (-not (Select-String -Path $config -Pattern "provider: github" -Quiet)) { throw "El launcher no busca en GitHub" }
 $cache = (Select-String -Path $config -Pattern "updaterCacheDirName: (.+)").Matches[0].Groups[1].Value.Trim()
 Set-Content $config "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: $cache"
-$web = Start-Process python -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "-d", "release-nueva" -PassThru -WindowStyle Hidden
+$web = Start-Process python -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "-d", "release-nueva" -PassThru -RedirectStandardError web.log -RedirectStandardOutput web-salida.log
 try {
-  Start-Process $exe
+  Start-Process $exe -RedirectStandardOutput launcher.log -RedirectStandardError launcher-errores.log
   $pendiente = "$env:LOCALAPPDATA\$cache\pending\update-info.json"
   Esperar "descargada la $nueva" 120 { Test-Path $pendiente }
   Start-Sleep 5
   # Cierra la ventana como lo haría el jugador.
   Get-Process FiscoLauncher | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]$_.CloseMainWindow() }
   Esperar "instalada la $nueva al cerrar" 120 { "$(Version)" -like "$nueva*" }
+} catch {
+  Get-Process FiscoLauncher -ErrorAction SilentlyContinue | Format-Table Id, MainWindowHandle, MainWindowTitle
+  Get-Content web.log, web-salida.log, launcher.log, launcher-errores.log -ErrorAction SilentlyContinue
+  Get-ChildItem "$env:LOCALAPPDATA\$cache" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName, Length
+  throw
 } finally {
   Stop-Process $web -ErrorAction SilentlyContinue
 }
