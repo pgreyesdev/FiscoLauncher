@@ -9,6 +9,13 @@ Reclamar el terreno donde estás: `/oclaims claim`
 
 Cada jugador puede reclamar 25 trozos de 16x16 bloques. Los miembros de un dúo no se hacen daño entre ellos.
 
+## 🧭 Viajes
+- Volver al spawn: `/spawn`
+- Guardar tu casa: `/sethome nombre`. Puedes tener **3 homes**.
+- Ir a un home: `/home nombre`. Para verlos, `/homes`. Para borrar uno, `/delhome nombre`.
+- Sitios comunes: `/warps` para verlos y `/warp nombre` para ir.
+- Quédate quieto 5 segundos. Si te mueves, te hacen daño o estás en combate, no viajas.
+
 ## 💥 Asaltos
 - Una base ajena solo se rompe con **explosivos**.
 - Con dinamita en la mano, haz clic derecho apuntando lejos para lanzarla encendida.

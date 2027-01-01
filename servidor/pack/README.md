@@ -28,6 +28,10 @@ habrá que buscar otro pueblo y cambiar las coordenadas.
 | Crear facción | `/oparties create` |
 | Invitar a tu dúo | `/oparties member invite Nombre` (máximo 2 personas) |
 | Reclamar terreno | `/oclaims claim`, 25 trozos de 16x16 por jugador |
+| Volver al spawn | `/spawn` |
+| Guardar un home | `/sethome nombre`, 3 como máximo. Repetir el nombre lo cambia de sitio |
+| Ir a un home, verlos o borrar uno | `/home nombre`, `/homes`, `/delhome nombre` |
+| Ver los warps e ir a uno | `/warps`, `/warp nombre` |
 | Intercambiar con alguien | `/lctrade Nombre`, y los dos tienen que aceptar |
 | Vender a todos | Máquina expendedora de la Banquera, o la casa de subastas desde un terminal |
 
@@ -35,10 +39,22 @@ habrá que buscar otro pueblo y cambiar las coordenadas.
   lejos la lanza encendida. Quien entra puede abrir los cofres con la mano vacía.
 - **Combate:** desconectarse en plena pelea mata. Un golpe entre jugadores quita como mucho el 35 % de la vida.
   Los miembros de un dúo no se hacen daño.
+- **Viajes:** hay que estar 5 segundos quieto, y se cancelan al moverse o recibir daño. No se puede viajar durante
+  los 30 segundos de combate con otro jugador. No se puede guardar un home en terreno ajeno ni en el spawn, ni
+  volver a uno cuyo terreno haya reclamado otra facción.
 - **Dinero:** sale de matar monstruos y jefes, de cofres y de vender a los mercaderes. 10 monedas de un tipo valen 1 del siguiente.
+
+## Warps
+
+Los crea un administrador y los usa todo el mundo. Ponte en el sitio y escribe `/setwarp nombre`; se borran con
+`/delwarp nombre`. El sitio no queda protegido: para que nadie pueda pegar ni romper allí, escribe también
+`/oclaims server claim`, que protege el trozo de 16x16 en el que estás.
+
+Los warps y los homes se guardan dentro del mundo: un mundo nuevo empieza sin ellos.
 
 ## Cambiar cosas
 
+- Número de homes y segundos de espera: las primeras líneas de `data/kubejs/server_scripts/viajes.js`
 - Precios y mercaderes: `datapack/fisco/data/fisco/function/mercaderes.mcfunction`. Después de aplicarlo, entra
   como administrador, ve al mercado y escribe `/function fisco:mercaderes`.
 - Tamaño de las facciones y terreno: `data/config/openpartiesandclaims-server.toml`
