@@ -9,6 +9,8 @@ export interface Settings {
   username: string;
   memoryMb: number;
   joinServer: boolean;
+  /** Instala Iris y un shader, solo en este PC. */
+  shaders: boolean;
   server: string;
   manifestUrl: string;
   /** Código para añadir mods al servidor. Solo lo tiene quien lo haya recibido del dueño. */
@@ -37,6 +39,7 @@ export function normalizeSettings(raw: unknown, maxMemory = maxMemoryMb()): Sett
     username: text(r.username),
     memoryMb: Math.min(maxMemory, Math.max(MIN_MEMORY_MB, memory)),
     joinServer: r.joinServer !== false,
+    shaders: r.shaders === true,
     server: text(r.server),
     manifestUrl: text(r.manifestUrl),
     modCode: text(r.modCode),

@@ -14,10 +14,14 @@ El jugador escribe su nombre y pulsa **Jugar**: el launcher descarga Java 21, Mi
 - [x] Interfaz con Electron
 - [x] Instaladores para Windows, macOS y Linux
 - [x] Añadir mods al servidor desde el launcher
+- [x] Shaders opcionales para cada jugador (Iris)
 - [ ] Login con Microsoft (opcional)
 
 ## Añadir mods
 Quien tenga un código del dueño puede buscar mods de Modrinth en la pestaña **Mods** y añadirlos. El servidor hace una copia del mundo, se reinicia y comprueba que arranca. Si no arranca, los quita. A los demás jugadores se les descargan al pulsar **Jugar**. Cómo dar y anular códigos está en [servidor/README.md](servidor/README.md).
+
+## Shaders
+Cada jugador los activa en **Ajustes**. El launcher añade [Iris](https://modrinth.com/mod/iris) y el shader [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) solo en su PC, sin tocar el servidor. Otros shaders (`.zip`) van en `juego/shaderpacks/` y se eligen dentro del juego. Las versiones están fijadas en `src/core/shaders.ts`: si cambias la versión de Sodium del servidor, comprueba que Iris sigue funcionando.
 
 ## Conectarlo a tu servidor
 Lo que viene de serie para todos los jugadores está en `config/launcher.json`. Pon en `manifestUrl` la dirección que da `./servidor.sh mods` (el servidor crea el manifiesto solo) y vuelve a generar los instaladores. Cada jugador puede cambiar esa dirección y la del servidor en **Ajustes**.
@@ -65,7 +69,7 @@ npm run cli -- --user TuNombre
 npm run cli -- --user TuNombre --server mc.tudominio.es:25565 --manifest https://tudominio.es/pack.json
 ```
 
-Otras opciones: `--vanilla` (sin NeoForge), `--install-only` (no abre el juego), `--java ruta` y `--dir carpeta`.
+Otras opciones: `--vanilla` (sin NeoForge), `--shaders`, `--install-only` (no abre el juego), `--java ruta` y `--dir carpeta`.
 
 ## Instaladores
 GitHub Actions crea los de Windows, macOS y Linux en cada pull request y en `main`.
@@ -90,6 +94,7 @@ En la carpeta de datos de la aplicación (`%APPDATA%\fiscolauncher` en Windows, 
 - `src/core/neoforge.ts`: instalador de NeoForge en modo consola
 - `src/core/minecraft.ts`: versiones de Mojang, librerías, assets y herencia de versiones
 - `src/core/modpack.ts`: manifiesto del pack y sincronización de mods
+- `src/core/shaders.ts`: Iris y el shader de serie, para quien los active
 - `src/core/addmods.ts`: búsqueda en Modrinth y peticiones al servicio de mods
 - `src/core/pinned.ts`: conexión cifrada con el servidor comprobando su certificado
 - `src/core/launch.ts`: construye el comando de Java

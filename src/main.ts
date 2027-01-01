@@ -49,6 +49,7 @@ async function play(): Promise<void> {
       paths,
       pack,
       syncMods: !!url,
+      shaders: settings.shaders,
       onProgress: (done, total, label) => {
         // Hay miles de archivos pequeños: no hace falta avisar a la ventana de cada uno.
         if (done !== total && Date.now() - last < 50) return;

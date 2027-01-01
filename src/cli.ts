@@ -1,7 +1,7 @@
 /**
  * Lanzador por terminal, útil para probar sin la interfaz.
  *   npm run cli -- --user Pablo [--dir ./.minecraft-test] [--server ip:25565] [--manifest url]
- *                  [--java ruta] [--vanilla] [--install-only]
+ *                  [--java ruta] [--vanilla] [--shaders] [--install-only]
  */
 import path from "node:path";
 import { offlineProfile } from "./core/auth";
@@ -30,6 +30,7 @@ async function main() {
     paths,
     pack,
     syncMods: !!url,
+    shaders: process.argv.includes("--shaders"),
     javaPath: arg("java"),
     onProgress: (d, t, label) => {
       if (!t) return console.log(label);
