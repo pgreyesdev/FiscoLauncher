@@ -64,6 +64,7 @@ if [ "$modo" = mundo-nuevo ]; then
   echo "level-seed=$SEMILLA" >> data/server.properties
 fi
 cp -r "$archivos/." data/
+python3 -I "$archivos/../minerales.py" data data/world
 chown -R 1000:1000 data/world data/config data/kubejs data/server.properties
 trap - EXIT
 docker compose start minecraft

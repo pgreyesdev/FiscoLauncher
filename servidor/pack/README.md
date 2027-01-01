@@ -1,6 +1,6 @@
 # Facciones PvP en solitario o en dúo
 
-47 mods para NeoForge 1.21.1, probados juntos, con sus ajustes y un pueblo medieval como spawn, con mercaderes.
+48 mods para NeoForge 1.21.1, probados juntos, con sus ajustes y un pueblo medieval como spawn, con mercaderes.
 
 ## Instalarlo
 
@@ -52,8 +52,28 @@ Los crea un administrador y los usa todo el mundo. Ponte en el sitio y escribe `
 
 Los warps y los homes se guardan dentro del mundo: un mundo nuevo empieza sin ellos.
 
+## Trampas
+
+Todo va en el servidor: los jugadores no tienen que instalar nada y da igual el launcher que usen.
+
+- **Ver minerales a través de la piedra:** el mod AntiXray envía minerales falsos mezclados con los de verdad.
+  Los que dan a una cueva sí se envían, porque cualquiera puede verlos.
+- **Calcular los minerales con la semilla:** está a la vista en `instalar.sh`, así que `minerales.py` los cambia de
+  sitio con números que solo están en la máquina. Afecta al terreno que se genere después de instalarlo.
+- **Volar, correr demasiado o anular el daño de caída:** se devuelve al jugador al último sitio bueno, o se le aplica
+  el daño. Nadie es expulsado. A la tercera vez en 5 minutos se avisa en el chat a los administradores conectados,
+  y `/trampas` muestra las últimas 15, también las que pasaron sin nadie delante.
+- **Pegar desde lejos o a través de paredes:** el golpe no cuenta.
+
+Lo que **no** se puede evitar desde el servidor: ver a jugadores, cofres o cuevas a través de las paredes cuando están
+cerca, apuntar o hacer clic de forma automática, y las trampas pequeñas, como correr un poco más de la cuenta.
+Durante unos segundos después de un hechizo, un golpe o una habilidad no se vigila el movimiento, y tampoco volando
+con élitros: se prefiere dejar pasar algo antes que molestar a quien juega limpio.
+
 ## Cambiar cosas
 
+- Margen de velocidad y de vuelo, y cuándo avisar: las primeras líneas de `data/kubejs/server_scripts/trampas.js`
+- Qué minerales se ocultan: `data/config/antixray.toml`
 - Número de homes y segundos de espera: las primeras líneas de `data/kubejs/server_scripts/viajes.js`
 - Precios y mercaderes: `datapack/fisco/data/fisco/function/mercaderes.mcfunction`. Después de aplicarlo, entra
   como administrador, ve al mercado y escribe `/function fisco:mercaderes`.
