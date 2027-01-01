@@ -1,10 +1,12 @@
 "use strict";
 /**
  * Para quien juega sin FiscoLauncher: convierte la lista de mods del servidor en un .mrpack, que otros
- * launchers saben importar, y en una página con la versión y la descarga de cada mod.
+ * launchers saben importar, en una página con la versión y la descarga de cada mod, y en la web de
+ * sitio/, que junta todos en un .zip. El .zip lo crea el navegador de cada jugador con las descargas de
+ * Modrinth: varios mods no permiten que otros repartan su archivo, así que no se puede publicar hecho.
  * La lanza .github/workflows/mods.yml. Antes hay que compilar (npx tsc).
  *
- *   node herramientas/mods-sin-launcher.js CARPETA
+ *   SITIO=https://… node herramientas/mods-sin-launcher.js CARPETA   (SITIO, solo si la web está activada)
  */
 const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
@@ -84,6 +86,8 @@ async function main(carpeta) {
   };
 
   const ip = `${pack.server.host}:${pack.server.port ?? 25565}`;
+  const v = pack.loader.version;
+  const instalador = `https://maven.neoforged.net/releases/net/neoforged/neoforge/${v}/neoforge-${v}-installer.jar`;
   const dentro = path.join(carpeta, "mrpack");
   fs.mkdirSync(path.join(dentro, "overrides"), { recursive: true });
   fs.writeFileSync(path.join(dentro, "modrinth.index.json"), JSON.stringify(indice, null, 2));
@@ -92,6 +96,17 @@ async function main(carpeta) {
   fs.rmSync(destino, { force: true });
   execFileSync("zip", ["-qrX", destino, "modrinth.index.json", "overrides"], { cwd: dentro });
 
+  const sitio = path.join(carpeta, "sitio");
+  fs.cpSync(path.join(__dirname, "..", "sitio"), sitio, { recursive: true });
+  const resumen = createHash("sha256").update(huella);
+  for (const f of fs.readdirSync(sitio).sort()) if (f !== "lista.json") resumen.update(fs.readFileSync(path.join(sitio, f)));
+  const marca = resumen.digest("hex");
+  fs.writeFileSync(path.join(sitio, "lista.json"), JSON.stringify({
+    marca, minecraft: pack.minecraft, neoforge: v, instalador, servidor: ip,
+    mods: mods.map((m) => ({ file: m.file, url: m.url, size: m.archivo.size, sha512: m.archivo.hashes.sha512 })),
+  }));
+  const web = process.env.SITIO;
+
   mods.sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
   const fecha = new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "long", timeStyle: "short" });
   fs.writeFileSync(path.join(carpeta, "pagina.md"), `Para jugar **sin FiscoLauncher**. Con FiscoLauncher no hace falta nada de esto.
@@ -99,24 +114,30 @@ async function main(carpeta) {
 | | |
 |---|---|
 | Minecraft | **${pack.minecraft}** |
-| NeoForge | **${pack.loader.version}** |
+| NeoForge | **${v}** · [Descargar el instalador](${instalador}) |
 | Servidor | \`${ip}\` |
 | Mods | **${mods.length}**, pon todos, en estas versiones |
 
-**Lo más fácil:** descarga \`FiscoLauncher-mods.mrpack\`, aquí abajo, e impórtalo en Modrinth App o Prism Launcher. Instala NeoForge y los mods, y deja el servidor en la lista de multijugador.
+**Con Modrinth App o Prism Launcher:** descarga \`FiscoLauncher-mods.mrpack\`, aquí abajo, e impórtalo. Instala NeoForge y los mods, y deja el servidor en la lista de multijugador.
 
-**A mano:** instala esa versión de NeoForge y pon en la carpeta \`mods\` todos los de la tabla.
+**Con otro launcher:** abre el instalador de NeoForge, elige **Install client** y pon todos los mods en la carpeta \`mods\`. Si el instalador no se abre, instala antes [Java 21](https://adoptium.net/temurin/releases/?version=21).${web ? `
+
+### [⬇️ Descargar todos los mods en un .zip](${web})` : ""}
 
 Esta página se actualiza sola cuando cambian los mods del servidor. Último cambio: ${fecha}. Si un día no puedes entrar, vuelve aquí y descarga la lista nueva.
+
+<details><summary>Lista de mods, uno a uno</summary>
 
 | Mod | Versión | |
 |---|---|---|
 ${mods.map((m) => `| [${celda(m.titulo)}](https://modrinth.com/project/${m.version.project_id}) | ${celda(m.version.version_number)} | [Descargar](${m.url}) |`).join("\n")}
 
-<!-- lista:${huella} -->
+</details>
+
+<!-- lista:${huella}${web ? "+zip" : ""} -->
 `);
   console.log(`${mods.length} mods, lista ${huella}`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `huella=${huella}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `huella=${huella}${web ? "+zip" : ""}\nmarca=${marca}\n`);
 }
 
 main(process.argv[2] ?? "mods-sin-launcher").catch((e) => {
