@@ -2,6 +2,7 @@ name: Mods sin launcher
 
 # Publica la lista de mods del servidor para quien no usa FiscoLauncher, siempre en la misma dirección:
 # https://github.com/pgreyesdev/FiscoLauncher/releases/tag/mods
+# La web del .zip necesita, una sola vez: Settings > Pages > Source > GitHub Actions. Sin eso, se salta.
 on:
   schedule:
     - cron: "17,47 * * * *"
@@ -11,10 +12,13 @@ on:
       - .github/workflows/mods.yml
       - herramientas/mods-sin-launcher.js
       - config/launcher.json
+      - sitio/**
   workflow_dispatch:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency: mods
 
@@ -22,6 +26,7 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: github-pages
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -32,8 +37,29 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx tsc
+      - id: web
+        run: |
+          url="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq 'select(.build_type == "workflow").html_url' 2>/dev/null)" || url=
+          [ -n "$url" ] || echo "::notice::La web del .zip no está activada (Settings > Pages > Source > GitHub Actions)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - id: lista
         run: node herramientas/mods-sin-launcher.js salida
+        env:
+          SITIO: ${{ steps.web.outputs.url }}
+      - id: cambio
+        if: steps.web.outputs.url && steps.lista.outputs.marca
+        run: |
+          publicada="$(curl -sfL -m 20 "${URL%/}/lista.json?$GITHUB_RUN_ID" | jq -r .marca)" || publicada=
+          [ "$publicada" = "$MARCA" ] || echo "web=si" >> "$GITHUB_OUTPUT"
+        env:
+          URL: ${{ steps.web.outputs.url }}
+          MARCA: ${{ steps.lista.outputs.marca }}
+      - if: steps.cambio.outputs.web
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: salida/sitio
+      - if: steps.cambio.outputs.web
+        uses: actions/deploy-pages@v5
       - name: Publicar si ha cambiado
         if: steps.lista.outputs.huella
         env:
@@ -41,7 +67,7 @@ jobs:
           A_MANO: ${{ github.event_name != 'schedule' }}
         run: |
           if gh release view mods >/dev/null 2>&1; then
-            if [ "$A_MANO" = false ] && gh release view mods --json body --jq .body | grep -q "lista:$HUELLA"; then
+            if [ "$A_MANO" = false ] && gh release view mods --json body --jq .body | grep -qF "lista:$HUELLA "; then
               echo "La lista no ha cambiado"
               exit 0
             fi

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mods del servidor · FiscoLauncher</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #14181c; --panel: #1d2328; --line: #39434b; --text: #eef2f4; --muted: #a3b0b9;
+  --accent: #6fcf5f; --accent-text: #0d1a0a; --error: #ff9a8d;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 48px 24px 64px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 40px 0 8px; }
+p { margin: 0 0 12px; }
+a { color: var(--text); }
+.muted { color: var(--muted); font-size: 14px; }
+button { margin-top: 16px; font: inherit; font-weight: 600; padding: 13px 22px; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+progress { display: block; width: 100%; height: 10px; margin-top: 20px; accent-color: var(--accent); }
+#estado { margin-top: 12px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#estado.error { color: var(--error); }
+ol { margin: 0; padding-left: 22px; }
+li { margin-bottom: 6px; }
+code { padding: 2px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; font-size: 14px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mods del servidor</h1>
+  <p>Para jugar sin FiscoLauncher. Un <code>.zip</code> con todos los mods, en las versiones del servidor.</p>
+  <button id="bajar" disabled>Descargar el .zip</button>
+  <progress id="barra" value="0" max="1" aria-label="Progreso de la descarga" hidden></progress>
+  <p id="estado" role="status">Leyendo la lista…</p>
+
+  <div id="pasos" hidden>
+    <h2>Cómo instalarlos</h2>
+    <ol>
+      <li>Descarga el <a id="instalador">instalador de NeoForge <span id="neoforge"></span></a> para Minecraft <span id="minecraft"></span>, ábrelo y elige <strong>Install client</strong>. Si no se abre, instala antes <a href="https://adoptium.net/temurin/releases/?version=21">Java 21</a>.</li>
+      <li>Vacía la carpeta <code>mods</code> de ese perfil y extrae dentro el contenido del <code>.zip</code>.</li>
+      <li>Abre el juego con ese perfil y, en Multijugador, añade <code id="servidor"></code>.</li>
+    </ol>
+    <h2>Con Modrinth App o Prism Launcher</h2>
+    <p>Es más fácil importar el <a href="https://github.com/pgreyesdev/FiscoLauncher/releases/download/mods/FiscoLauncher-mods.mrpack">archivo .mrpack</a>, que instala también NeoForge.</p>
+    <p class="muted">Tu navegador descarga cada mod de Modrinth, donde lo publica su autor, y crea el .zip en tu ordenador. <a href="https://github.com/pgreyesdev/FiscoLauncher/releases/tag/mods">Ver la lista de mods</a></p>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const A_LA_VEZ = 6;
+
+const TABLA = new Uint32Array(256).map((_, n) => {
+  for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
+  return n;
+});
+function crc32(datos) {
+  let c = 0xffffffff;
+  for (let i = 0; i < datos.length; i++) c = TABLA[(c ^ datos[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Zip sin comprimir: los .jar ya lo están. Con menos de 4 GB no hace falta zip64. */
+function crearZip(archivos /* [{ nombre, blob, crc }] */) {
+  const partes = [], indice = [];
+  let posicion = 0, largoIndice = 0;
+  for (const { nombre, blob, crc } of archivos) {
+    const n = new TextEncoder().encode(nombre);
+    // versión, nombres en UTF-8, sin comprimir, hora, fecha (1-1-2027), crc, tamaños y largo del nombre
+    const comun = new DataView(new ArrayBuffer(26));
+    [20, 0x0800, 0, 0, ((2027 - 1980) << 9) | (1 << 5) | 1].forEach((v, i) => comun.setUint16(i * 2, v, true));
+    comun.setUint32(10, crc, true);
+    comun.setUint32(14, blob.size, true);
+    comun.setUint32(18, blob.size, true);
+    comun.setUint16(22, n.length, true);
+    const final = new DataView(new ArrayBuffer(14));
+    final.setUint32(10, posicion, true);
+    partes.push(new Uint8Array([0x50, 0x4b, 3, 4]), comun, n, blob);
+    indice.push(new Uint8Array([0x50, 0x4b, 1, 2, 20, 0]), comun, final, n);
+    posicion += 30 + n.length + blob.size;
+    largoIndice += 46 + n.length;
+  }
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true);
+  fin.setUint16(8, archivos.length, true);
+  fin.setUint16(10, archivos.length, true);
+  fin.setUint32(12, largoIndice, true);
+  fin.setUint32(16, posicion, true);
+  return new Blob([...partes, ...indice, fin], { type: "application/zip" });
+}
+
+async function bajarMod(mod, avance) {
+  for (let intento = 1; ; intento++) {
+    let leido = 0;
+    try {
+      const res = await fetch(mod.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const trozos = [];
+      for (let lector = res.body.getReader(); ; ) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        trozos.push(value);
+        leido += value.length;
+        avance(value.length);
+      }
+      const datos = new Uint8Array(await new Blob(trozos).arrayBuffer());
+      const suma = [...new Uint8Array(await crypto.subtle.digest("SHA-512", datos))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (suma !== mod.sha512) throw new Error("descarga dañada");
+      return { nombre: mod.file, blob: new Blob([datos]), crc: crc32(datos) };
+    } catch (e) {
+      avance(-leido);
+      if (intento === 3) throw new Error(`No se ha podido descargar ${mod.file} (${e.message}).`);
+      await new Promise((r) => setTimeout(r, 1000 * intento));
+    }
+  }
+}
+
+function decir(texto, error = false) {
+  $("estado").textContent = texto;
+  $("estado").classList.toggle("error", error);
+}
+const mb = (n) => Math.round(n / 1e6);
+
+async function bajarTodo(lista) {
+  const total = lista.mods.reduce((s, m) => s + m.size, 0);
+  let hecho = 0;
+  $("bajar").disabled = true;
+  $("barra").hidden = false;
+  const avance = (n) => {
+    hecho += n;
+    $("barra").value = hecho / total;
+    decir(`Descargando: ${mb(hecho)} de ${mb(total)} MB. No cierres esta página.`);
+  };
+  try {
+    const cola = lista.mods.map((m, i) => [m, i]), archivos = [];
+    await Promise.all(Array.from({ length: A_LA_VEZ }, async () => {
+      for (let x; (x = cola.shift()); ) archivos[x[1]] = await bajarMod(x[0], avance);
+    }));
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(crearZip(archivos));
+    enlace.download = "FiscoLauncher-mods.zip";
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 600_000);
+    decir(`Listo: ${archivos.length} mods en FiscoLauncher-mods.zip, en tu carpeta de descargas.`);
+  } catch (e) {
+    decir(`${e.message} Comprueba tu conexión y vuelve a pulsar el botón.`, true);
+  }
+  $("barra").hidden = true;
+  $("bajar").disabled = false;
+}
+
+fetch("lista.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((lista) => {
+  for (const k of ["minecraft", "neoforge", "servidor"]) $(k).textContent = lista[k];
+  $("instalador").href = lista.instalador;
+  $("pasos").hidden = false;
+  $("bajar").disabled = false;
+  $("bajar").onclick = () => bajarTodo(lista);
+  decir(`${lista.mods.length} mods, ${mb(lista.mods.reduce((s, m) => s + m.size, 0))} MB.`);
+}).catch(() => decir("No se ha podido leer la lista de mods. Recarga la página.", true));
+</script>
+</body>
+</html>
