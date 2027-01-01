@@ -1,5 +1,5 @@
 {
-  "manifestUrl": "",
+  "manifestUrl": "https://34.175.143.223:8443/pack.json#sha256=bbb6460e4ffcdcea2a77017c5b5a88059297b1b495e0dd44b967e5b211c061a5",
   "pack": {
     "name": "FiscoLauncher",
     "minecraft": "1.21.1",
