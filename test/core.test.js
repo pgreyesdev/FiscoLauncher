@@ -13,6 +13,7 @@ const { buildCommand } = require("../dist/core/launch");
 const { loadManifest, syncMods, validateManifest } = require("../dist/core/modpack");
 const { neoforgeInstallerUrl } = require("../dist/core/neoforge");
 const { GamePaths } = require("../dist/core/paths");
+const { installShader, withIris } = require("../dist/core/shaders");
 const { normalizeSettings, serverAddress } = require("../dist/core/settings");
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
@@ -151,6 +152,21 @@ test("mods: descarga los que faltan, borra los que sobran y comprueba el SHA1", 
   await assert.rejects(syncMods(paths, { ...pack, mods: [{ ...mod, file: "otro.jar", sha1: "0".repeat(40) }] }), /SHA1/);
 });
 
+test("shaders: Iris solo si se activa, y respeta el shader que elija el jugador", async () => {
+  const sodium = { file: "sodium-neoforge-0.8.15+mc1.21.1.jar", url: "https://m/sodium.jar", sha1: "0".repeat(40) };
+  const con = withIris({ ...pack, mods: [sodium] });
+  assert.deepEqual(con.mods.map((m) => m.file.split("-")[0]), ["sodium", "iris"]);
+  assert.equal(withIris(con), con, "si el servidor ya trae Iris, no se repite");
+  assert.throws(() => withIris(pack), /Desactívalos en Ajustes/);
+
+  const config = path.join(paths.root, "config", "iris.properties");
+  fs.mkdirSync(path.dirname(config));
+  fs.writeFileSync(config, "shaderPack=otro.zip");
+  await installShader(paths);
+  assert.equal(fs.readFileSync(config, "utf8"), "shaderPack=otro.zip");
+  assert.deepEqual(hits, []);
+});
+
 test("manifiesto: rechaza datos peligrosos o incompletos", () => {
   const mod = { file: "a.jar", url: "https://m/a.jar", sha1: "0".repeat(40) };
   validateManifest({ ...pack, mods: [mod] });
@@ -171,7 +187,7 @@ test("manifiesto: usa la copia guardada solo para la misma dirección", async ()
 
 test("ajustes: valores por defecto, límites y servidor", () => {
   const s = normalizeSettings({ memoryMb: 99999, username: " Pablo " }, 8192);
-  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, server: "", manifestUrl: "", modCode: "" });
+  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, shaders: false, server: "", manifestUrl: "", modCode: "" });
   const withServer = { ...pack, server: { host: "mc.x.es" } };
   assert.equal(serverAddress(s, withServer), "mc.x.es:25565");
   assert.equal(serverAddress({ ...s, server: "otro" }, withServer), "otro");

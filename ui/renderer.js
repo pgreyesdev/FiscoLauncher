@@ -86,6 +86,7 @@ $("settings-form").addEventListener("submit", async (e) => {
   const error = await save({
     memoryMb: Number($("memory").value),
     joinServer: $("join").checked,
+    shaders: $("shaders").checked,
     server: $("server").value,
     manifestUrl: $("manifest").value,
   });
@@ -106,6 +107,7 @@ api.init().then((d) => {
   $("memory").max = d.memory.max;
   $("memory").value = settings.memoryMb;
   $("join").checked = settings.joinServer;
+  $("shaders").checked = settings.shaders;
   $("server").value = settings.server;
   $("manifest").value = settings.manifestUrl;
   $("manifest").placeholder = d.defaultManifestUrl || "https://ejemplo.es/pack.json";
