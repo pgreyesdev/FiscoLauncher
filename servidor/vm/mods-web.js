@@ -1,10 +1,10 @@
 "use strict";
 /**
- * Servicio de mods: publica la lista para los launchers y recoge las peticiones de quien tiene código.
- * Se ve desde internet, así que no puede tocar el servidor: solo deja la petición en cola/ y la
- * instala mods.py. Sin dependencias, para no tener que instalar nada en la máquina.
+ * Servicio de mods: publica la lista para los launchers y recoge las solicitudes de los jugadores.
+ * Se ve desde internet, así que no puede instalar ni aceptar nada: solo deja cada solicitud en cola/, y
+ * mods.py la instala si el dueño la acepta. Sin dependencias, para no instalar nada en la máquina.
  */
-const { createHash, randomUUID } = require("node:crypto");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const https = require("node:https");
 const path = require("node:path");
@@ -13,7 +13,12 @@ const { CONFIG = "/config", LISTA = "/lista", COLA = "/cola", PUERTO = "8443", M
 const MODRINTH = "https://api.modrinth.com/v2";
 /** Ya vienen con el servidor (MODRINTH_PROJECTS en compose.yml). */
 const DE_SERIE = (process.env.DE_SERIE ?? "").split(",").filter(Boolean);
-const MAX_ELEGIDOS = 10;
+const MAX_PENDIENTES = 30;
+/** Por dirección IP: el nombre del jugador no demuestra nada, porque se juega sin cuenta. */
+const LIMITES = {
+  intentos: [Number(process.env.MAX_INTENTOS ?? 20), 3600_000],
+  solicitudes: [Number(process.env.MAX_SOLICITUDES ?? 5), 24 * 3600_000],
+};
 const MAX_TOTAL = 200; // también en mods.py
 const MAX_TAMANO = 300 * 1024 ** 2;
 
@@ -34,7 +39,8 @@ function leer(archivo, defecto) {
   }
 }
 const lista = () => leer(path.join(LISTA, "mods.json"), []);
-const peticion = path.join(COLA, "peticion.json");
+const estados = () => leer(path.join(CONFIG, "solicitudes.json"), {});
+const ID_SOLICITUD = /^[0-9a-f]{32}$/;
 
 async function modrinth(ruta) {
   let res;
@@ -131,19 +137,31 @@ async function planear(elegidos /* [{ id, version? }] */) {
   return { mods, reinicio: mods.some((m) => m.servidor && !instalados.get(m.proyecto)?.servidor) };
 }
 
-/** Lo que ve el launcher de un plan. */
-const resumen = ({ mods, reinicio }) => ({
-  reinicio,
-  mods: mods.map(({ titulo, version, servidor, cliente, elegido, tamano }) => ({ titulo, version, servidor, cliente, elegido: !!elegido, tamano })),
-});
+/** Solicitudes sin resolver, de la más antigua a la más nueva. */
+function enCola() {
+  return fs
+    .readdirSync(COLA)
+    .filter((f) => f.endsWith(".json") && ID_SOLICITUD.test(f.slice(0, -5)))
+    .map((f) => ({ id: f.slice(0, -5), ...leer(path.join(COLA, f), {}) }))
+    .filter((s) => s.mods)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
 
-function trabajo() {
-  const hecho = leer(path.join(CONFIG, "estado.json"), null);
-  const nueva = leer(peticion, null);
-  if (nueva && nueva.id !== hecho?.id) {
-    return { id: nueva.id, por: nueva.por, titulos: nueva.titulos, fase: "espera", mensaje: "Petición recibida", activo: true };
-  }
-  return hecho && { ...hecho, activo: !!nueva };
+/**
+ * Lo que se puede saber de las solicitudes. Es público, así que no dice quién pidió cada una: sin cuentas
+ * de Minecraft, saber qué nombres están invitados ayudaría a entrar con el de otro.
+ */
+function solicitudes() {
+  const hechas = estados();
+  const cola = enCola();
+  const ids = new Set(cola.map((s) => s.id));
+  const ver = (id, s, mods) => ({
+    id, proyecto: s.proyecto, titulo: s.titulo, fecha: s.fecha, estado: hechas[id]?.estado ?? "pendiente", motivo: hechas[id]?.motivo ?? "", ...(mods && { mods }),
+  });
+  return [
+    ...cola.map((s) => ver(s.id, s, s.mods)),
+    ...Object.entries(hechas).filter(([id]) => !ids.has(id)).map(([id, s]) => ver(id, s)),
+  ];
 }
 
 function pack() {
@@ -159,57 +177,61 @@ function pack() {
   };
 }
 
-function quien(req) {
-  const clave = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization ?? "")?.[1];
-  const resumenClave = clave && createHash("sha256").update(clave).digest("hex");
-  const persona = Object.entries(leer(path.join(CONFIG, "claves.json"), {})).find(([, h]) => h === resumenClave);
-  if (!persona) throw new Fallo("Tu código ya no sirve. Pide otro al dueño del servidor.", 401);
-  return persona[0];
+const usos = new Map();
+/** Cuenta un uso y falla si esa dirección ha llegado al límite. */
+function gastar(tipo, ip) {
+  const [maximo, tiempo] = LIMITES[tipo];
+  const ahora = Date.now();
+  if (usos.size > 10_000) usos.clear();
+  const clave = `${tipo} ${ip}`;
+  const recientes = (usos.get(clave) ?? []).filter((t) => ahora - t < tiempo);
+  if (recientes.length >= maximo) {
+    throw new Fallo(tipo === "solicitudes" ? `Solo se pueden pedir ${maximo} mods al día. Prueba mañana.` : "Demasiados intentos. Prueba dentro de un rato.", 429);
+  }
+  usos.set(clave, [...recientes, ahora]);
 }
 
 async function cuerpo(req) {
   let texto = "";
   for await (const trozo of req) {
     texto += trozo;
-    if (texto.length > 10_000) throw new Fallo("Petición demasiado grande.", 413);
+    if (texto.length > 1000) throw new Fallo("Petición demasiado grande.", 413);
   }
-  let ids;
+  let d;
   try {
-    ids = JSON.parse(texto).proyectos;
+    d = JSON.parse(texto);
   } catch {
     // Se rechaza justo debajo.
   }
-  if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === "string" && ID.test(x))) throw new Fallo("Petición no válida.");
-  if (ids.length > MAX_ELEGIDOS) throw new Fallo(`Se pueden añadir como mucho ${MAX_ELEGIDOS} mods de una vez.`);
-  return [...new Set(ids)].map((id) => ({ id }));
+  if (typeof d?.proyecto !== "string" || !ID.test(d.proyecto) || typeof d.jugador !== "string") throw new Fallo("Petición no válida.");
+  return d;
 }
 
-const ocupado = () => {
-  if (fs.existsSync(peticion)) throw new Fallo("Ya se están añadiendo otros mods. Espera a que termine.", 409);
-};
-
-function pedir(por, plan) {
-  const id = randomUUID();
-  const titulos = plan.filter((m) => m.elegido).map((m) => m.titulo);
-  const mods = plan.map(({ elegido, ...m }) => m);
-  const tmp = path.join(COLA, `${id}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify({ id, por, titulos, mods }));
-  try {
-    // link() falla si ya hay una petición: dos personas a la vez no se pisan.
-    fs.linkSync(tmp, peticion);
-  } catch {
-    ocupado();
-    throw new Error("No se pudo guardar la petición");
-  } finally {
-    fs.unlinkSync(tmp);
+/** Guarda una solicitud. Su identificador es el resumen de los archivos exactos: aceptarlo no vale para otros. */
+async function solicitar({ proyecto, jugador }, ip) {
+  if (!leer(path.join(CONFIG, "jugadores.json"), []).includes(jugador)) {
+    throw new Fallo("Solo pueden pedir mods los jugadores invitados. Escribe tu nombre en la pestaña Jugar, igual que en el servidor.", 403);
   }
-  console.log(`${por} añade: ${titulos.join(", ")}`);
-  return id;
+  const { mods } = await planear([{ id: proyecto }]);
+  const texto = JSON.stringify(mods.map(({ elegido, ...m }) => m));
+  const id = createHash("sha256").update(texto).digest("hex").slice(0, 32);
+  const cola = enCola();
+  const previa = estados()[id];
+  if (previa?.estado === "rechazada") throw new Fallo(`Ese mod ya se rechazó${previa.motivo ? `: ${previa.motivo}` : "."}`, 409);
+  if (cola.some((s) => s.id === id || s.proyecto === proyecto)) throw new Fallo("Ese mod ya está solicitado.", 409);
+  if (cola.length >= MAX_PENDIENTES) throw new Fallo("Hay demasiadas solicitudes sin revisar. Prueba más adelante.", 429);
+  gastar("solicitudes", ip);
+  const { titulo } = mods.find((m) => m.elegido);
+  const tmp = path.join(COLA, `${id}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify({ proyecto, titulo, por: jugador, fecha: new Date().toISOString(), mods: texto }));
+  fs.renameSync(tmp, path.join(COLA, `${id}.json`));
+  console.log(`Solicitud de ${jugador}: ${titulo}`);
+  return { id };
 }
 
 /**
- * Para el dueño: pide de golpe una lista con una línea "mod" o "mod:versión" por mod.
- * Se salta los que ya están. La lanza servidor.sh, no se puede hacer desde internet.
+ * Para el dueño: prepara una lista con una línea "mod" o "mod:versión" por mod y la escribe en la salida.
+ * Se salta los que ya están. La lanza mods.py, no se puede hacer desde internet.
  */
 async function importar(texto) {
   const instalados = new Set([...DE_SERIE, ...lista().map((m) => m.proyecto)]);
@@ -223,32 +245,38 @@ async function importar(texto) {
     if (!instalados.has(id)) elegidos.push({ id, version });
     instalados.add(id);
   }
-  if (!elegidos.length) return console.log("Todos esos mods ya están.");
-  ocupado();
+  if (!elegidos.length) return console.log("[]");
   const { mods } = await planear(elegidos);
-  pedir("dueño", mods);
-  console.log(`Pedidos ${mods.length} mods.`);
+  console.log(JSON.stringify(mods));
 }
 
 const rutas = {
   "GET /pack.json": () => pack(),
-  "GET /estado": (req) => ({
-    nombre: quien(req),
-    mods: lista().map(({ proyecto, titulo, por }) => ({ proyecto, titulo, por })),
-    trabajo: trabajo(),
-  }),
-  "POST /revisar": async (req) => {
-    quien(req);
-    return resumen(await planear(await cuerpo(req)));
+  "GET /solicitudes": () => {
+    const { id, titulos, fase, mensaje } = leer(path.join(CONFIG, "estado.json"), {});
+    return {
+      mods: lista().map(({ proyecto, titulo }) => ({ proyecto, titulo })),
+      trabajo: id ? { id, titulos, fase, mensaje, activo: !["listo", "error"].includes(fase) } : null,
+      solicitudes: solicitudes(),
+    };
   },
-  "POST /mods": async (req) => {
-    const por = quien(req);
-    const ids = await cuerpo(req);
-    ocupado();
-    const plan = await planear(ids);
-    return { id: pedir(por, plan.mods) };
+  "POST /solicitar": async (req) => {
+    const ip = req.socket.remoteAddress;
+    gastar("intentos", ip);
+    const datos = await cuerpo(req);
+    // De una en una: así dos iguales no se pisan y nadie puede saturar Modrinth desde aquí.
+    const turno = anterior.then(() => solicitar(datos, ip));
+    anterior = turno.catch(() => undefined);
+    return turno;
   },
 };
+let anterior = Promise.resolve();
+// Lo que usaban los launchers anteriores a la 0.5.0 para añadir mods sin pedir permiso.
+for (const vieja of ["GET /estado", "POST /revisar", "POST /mods"]) {
+  rutas[vieja] = () => {
+    throw new Fallo("Tu launcher es antiguo. Ciérralo y vuelve a abrirlo para que se actualice.", 410);
+  };
+}
 
 async function atender(req, res) {
   const responder = (codigo, datos) => {

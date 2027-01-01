@@ -4,10 +4,9 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("fisco", {
   init: () => ipcRenderer.invoke("init"),
   save: (settings: unknown) => ipcRenderer.invoke("save", settings),
-  searchMods: (query: string) => ipcRenderer.invoke("mods-search", query),
-  modsStatus: () => ipcRenderer.invoke("mods-status"),
-  reviewMods: (ids: string[]) => ipcRenderer.invoke("mods-review", ids),
-  addMods: (ids: string[]) => ipcRenderer.invoke("mods-add", ids),
+  searchMods: (query: unknown) => ipcRenderer.invoke("mods-search", query),
+  modRequests: () => ipcRenderer.invoke("mods-requests"),
+  requestMod: (id: string) => ipcRenderer.invoke("mods-request", id),
   play: () => ipcRenderer.invoke("play"),
   openFolder: () => ipcRenderer.invoke("open-folder"),
   installUpdate: () => ipcRenderer.invoke("update-install"),

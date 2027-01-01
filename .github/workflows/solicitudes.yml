@@ -1,0 +1,31 @@
+name: Solicitudes de mods
+
+# Abre una incidencia por cada mod que pide un jugador desde el launcher, y la cierra al resolverse.
+# Cómo se aceptan: servidor/README.md
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: solicitudes
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc
+      - run: node herramientas/solicitudes.js incidencias
+      - run: node herramientas/solicitudes.js ver

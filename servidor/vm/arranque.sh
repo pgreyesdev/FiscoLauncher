@@ -42,9 +42,12 @@ if [ ! -f mods/config/huella ]; then
 fi
 dato fl-ip > mods/config/ip.nuevo && mv mods/config/ip.nuevo mods/config/ip
 
+# Los códigos para añadir mods sin permiso ya no existen: ahora se solicitan.
+rm -f mods/config/claves.json
+
 cat > /etc/systemd/system/fiscolauncher-mods.service <<TXT
 [Unit]
-Description=Instala los mods pedidos desde el launcher
+Description=Instala los mods aceptados
 After=docker.service
 [Service]
 Type=oneshot
@@ -52,14 +55,33 @@ ExecStart=/usr/bin/python3 $DIR/mods.py aplicar
 TXT
 cat > /etc/systemd/system/fiscolauncher-mods.path <<TXT
 [Unit]
-Description=Espera peticiones de mods
+Description=Espera mods aceptados
 [Path]
-PathExists=$DIR/mods/cola/peticion.json
+PathExists=$DIR/mods/peticion.json
 [Install]
 WantedBy=multi-user.target
 TXT
+cat > /etc/systemd/system/fiscolauncher-solicitudes.service <<TXT
+[Unit]
+Description=Busca solicitudes de mods aceptadas
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 $DIR/mods.py vigilar
+TXT
+cat > /etc/systemd/system/fiscolauncher-solicitudes.timer <<TXT
+[Unit]
+Description=Busca solicitudes de mods aceptadas cada dos minutos
+[Timer]
+OnActiveSec=10s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target
+TXT
 systemctl daemon-reload
-systemctl enable --now fiscolauncher-mods.path
+systemctl enable fiscolauncher-mods.path fiscolauncher-solicitudes.timer
+systemctl restart fiscolauncher-mods.path fiscolauncher-solicitudes.timer
 
 # La contraseña de la consola remota se crea una sola vez y no sale de la máquina.
 [ -f rcon.env ] || (umask 077; echo "RCON_PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > rcon.env)

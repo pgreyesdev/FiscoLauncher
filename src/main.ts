@@ -1,13 +1,13 @@
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
-import { addMods, reviewMods, searchMods, serverStatus } from "./core/addmods";
 import { offlineProfile } from "./core/auth";
 import { prepareGame } from "./core/game";
 import { windowedJava } from "./core/java";
 import { launch } from "./core/launch";
 import { cachedManifest, loadManifest, type PackManifest } from "./core/modpack";
 import { GamePaths } from "./core/paths";
+import { modRequests, requestMod, searchMods } from "./core/requestmods";
 import { loadConfig, loadSettings, manifestAddress, maxMemoryMb, MIN_MEMORY_MB, saveSettings, serverAddress } from "./core/settings";
 import { installUpdate, startUpdater, type UpdateStatus } from "./updater";
 
@@ -128,13 +128,15 @@ function handle(channel: string, fn: (arg: unknown) => Promise<unknown>): void {
     }
   });
 }
-const modCode = async () => (await loadSettings(settingsFile)).modCode;
+const manifest = async () => manifestAddress(await loadSettings(settingsFile), await loadConfig(configFile));
 
 handle("save", (raw) => saveSettings(settingsFile, raw));
-handle("mods-search", async (query) => searchMods(String(query), (await loadConfig(configFile)).pack.minecraft));
-handle("mods-status", async () => serverStatus(await modCode()));
-handle("mods-review", async (ids) => reviewMods(await modCode(), ids));
-handle("mods-add", async (ids) => addMods(await modCode(), ids));
+handle("mods-search", async (raw) => {
+  const q = (raw ?? {}) as Record<string, unknown>;
+  return searchMods({ text: String(q.text ?? ""), category: String(q.category ?? ""), offset: Number(q.offset) || 0 }, (await loadConfig(configFile)).pack.minecraft);
+});
+handle("mods-requests", async () => modRequests(await manifest()));
+handle("mods-request", async (project) => requestMod(await manifest(), String(project), (await loadSettings(settingsFile)).username));
 ipcMain.handle("update-install", () => {
   // A medias de una instalación no: el juego se quedaría sin terminar de preparar.
   if (update?.ready && state !== "preparing") installUpdate();

@@ -13,12 +13,12 @@ El jugador escribe su nombre y pulsa **Jugar**: el launcher descarga Java 21, Mi
 - [x] Descargar Java 21 automáticamente
 - [x] Interfaz con Electron
 - [x] Instaladores para Windows, macOS y Linux
-- [x] Añadir mods al servidor desde el launcher
+- [x] Solicitar mods para el servidor desde el launcher
 - [x] Shaders opcionales para cada jugador (Iris)
 - [ ] Login con Microsoft (opcional)
 
-## Añadir mods
-Quien tenga un código del dueño puede buscar mods de Modrinth en la pestaña **Mods** y añadirlos. El servidor hace una copia del mundo, se reinicia y comprueba que arranca. Si no arranca, los quita. A los demás jugadores se les descargan al pulsar **Jugar**. Cómo dar y anular códigos está en [servidor/README.md](servidor/README.md).
+## Pedir mods
+En la pestaña **Mods** cualquier jugador invitado ve el catálogo de Modrinth y solicita los que le gusten. Si el dueño los acepta, el servidor hace una copia del mundo, se reinicia y comprueba que arranca. Si no arranca, los quita. A los jugadores se les descargan al pulsar **Jugar**. Cómo se aceptan está en [servidor/README.md](servidor/README.md#mods-desde-el-launcher).
 
 ## Shaders
 Cada jugador los activa en **Ajustes**. El launcher añade [Iris](https://modrinth.com/mod/iris) y el shader [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) solo en su PC, sin tocar el servidor. Otros shaders (`.zip`) van en `juego/shaderpacks/` y se eligen dentro del juego. Las versiones están fijadas en `src/core/shaders.ts`: si cambias la versión de Sodium del servidor, comprueba que Iris sigue funcionando.
@@ -95,7 +95,7 @@ En la carpeta de datos de la aplicación (`%APPDATA%\fiscolauncher` en Windows, 
 - `src/core/minecraft.ts`: versiones de Mojang, librerías, assets y herencia de versiones
 - `src/core/modpack.ts`: manifiesto del pack y sincronización de mods
 - `src/core/shaders.ts`: Iris y el shader de serie, para quien los active
-- `src/core/addmods.ts`: búsqueda en Modrinth y peticiones al servicio de mods
+- `src/core/requestmods.ts`: catálogo de Modrinth y solicitudes de mods
 - `src/core/pinned.ts`: conexión cifrada con el servidor comprobando su certificado
 - `src/core/launch.ts`: construye el comando de Java
 - `src/core/settings.ts`: ajustes del jugador y configuración de serie

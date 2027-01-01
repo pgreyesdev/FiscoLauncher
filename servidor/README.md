@@ -33,20 +33,33 @@ Se juega sin cuenta de Minecraft, así que el servidor no puede comprobar quién
 - Sin cuentas, la conexión no va cifrada. Nadie debe usar una contraseña que use en otro sitio.
 - Si alguien olvida la suya: `./servidor.sh consola easylogin resetpassword Nombre`
 - Solo están abiertos el puerto del juego (25565), el del chat de voz (24454, UDP) y el del servicio de mods (8443).
-- Quien tiene un código para añadir mods puede ejecutar programas en el servidor y en el ordenador de
-  todos los jugadores, porque eso es un mod. Dáselo solo a gente de confianza.
+- Un mod es un programa que se ejecuta en el servidor y en el ordenador de todos los jugadores. Por eso
+  los jugadores solo pueden solicitarlos, y quien pueda escribir en `main` de este repositorio puede aceptarlos.
 
 ## Mods desde el launcher
 
-`./servidor.sh clave NombreDeTuAmigo` escribe un código. Tu amigo lo pega en la pestaña **Mods** del
-launcher, busca mods en Modrinth y los añade. Con cada petición, el servidor:
+En la pestaña **Mods** cada jugador ve el catálogo de Modrinth y pulsa **Solicitar**. Solo pueden pedir los
+invitados, cinco mods al día. No se instala nada hasta que se acepta. En el repositorio se abre una incidencia
+por solicitud, con lo que es cada mod y los que necesita.
 
-1. Busca la versión para NeoForge 1.21.1 y los demás mods que necesite.
-2. Copia el mundo, avisa en el chat y se reinicia un minuto después (enseguida si no juega nadie).
-3. Si no arranca, quita los mods nuevos y vuelve a como estaba. El motivo queda en
+Hay dos formas de aceptar:
+
+- **Desde el repositorio**, sin entrar en la máquina: `node herramientas/solicitudes.js aceptar ID` (o
+  `rechazar ID MOTIVO`) apunta la decisión en `mods-aceptados.json`. Cuando llega a `main`, el servidor la
+  aplica en un par de minutos. También se puede editar ese archivo en la web de GitHub.
+- **Desde Cloud Shell**: `./servidor.sh solicitudes` y `./servidor.sh aceptar ID`.
+
+Al decidir desde el repositorio, usa solo las incidencias abiertas por `github-actions`: cualquiera puede abrir
+una parecida. El identificador depende de los archivos exactos, así que aceptarlo no sirve para otros.
+
+Con cada aceptación, el servidor:
+
+1. Copia el mundo, avisa en el chat y se reinicia un minuto después (enseguida si no juega nadie).
+2. Si no arranca, quita los mods nuevos y vuelve a como estaba. El motivo queda en
    `/opt/minecraft/mods/ultimo-fallo.log`.
-4. Si arranca, los pone en la lista que descargan los launchers.
+3. Si arranca, los pone en la lista que descargan los launchers.
 
+Los mods aceptados a la vez se instalan juntos, con un solo reinicio, y si falla uno se quitan todos.
 Los mods que son solo para el jugador, como los de gráficos, se añaden a la lista sin reiniciar nada.
 Para añadir muchos de golpe: `./servidor.sh importar lista.txt`, con una línea `mod` o `mod:versión`
 por mod. Desde el launcher no se puede quitar nada. Si un mod da problemas, lo quitas tú con
@@ -73,4 +86,5 @@ Se copia el mundo, los mods y la configuración cada 6 horas a un bucket, donde 
 - `crear.sh`: crea la red, la IP, el bucket y la máquina
 - `servidor.sh`: órdenes del día a día
 - `vm/`: lo que se ejecuta dentro de la máquina (`compose.yml` tiene los ajustes de Minecraft)
-- `vm/mods-web.js` y `vm/mods.py`: recibir las peticiones de mods e instalarlas
+- `vm/mods-web.js` y `vm/mods.py`: recibir las solicitudes de mods e instalar las aceptadas
+- `mods-aceptados.json`: solicitudes aceptadas y rechazadas

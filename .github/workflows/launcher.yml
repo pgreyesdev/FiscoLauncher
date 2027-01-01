@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+    # Aceptar un mod no cambia el launcher.
+    paths-ignore: [servidor/mods-aceptados.json]
   workflow_dispatch:
 
 permissions:

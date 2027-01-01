@@ -7,10 +7,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { test, before, after, beforeEach } = require("node:test");
 
-const { addMods, manifestFromCode, parseCode, reviewMods, serverStatus } = require("../dist/core/addmods");
 const { loadManifest } = require("../dist/core/modpack");
 const { GamePaths } = require("../dist/core/paths");
-const { manifestAddress, normalizeSettings } = require("../dist/core/settings");
+const { modRequests, requestAddress, requestMod } = require("../dist/core/requestmods");
 
 const openssl = (() => {
   try {
@@ -20,7 +19,6 @@ const openssl = (() => {
     return false;
   }
 })();
-const KEY = "clave-de-prueba-de-sobra-larga";
 const PORT = 18443;
 const id = (n) => n.padEnd(8, "0");
 
@@ -54,9 +52,12 @@ globalThis.fetch = async (url) => {
 };`;
 const pid = (n) => id(n).slice(0, 8);
 
-let dir, child, code;
+let dir, child, url, huella;
 const lista = (mods) => fs.writeFileSync(path.join(dir, "lista", "mods.json"), JSON.stringify(mods));
-const peticion = () => path.join(dir, "cola", "peticion.json");
+const estados = (e) => fs.writeFileSync(path.join(dir, "config", "solicitudes.json"), JSON.stringify(e));
+const cola = () => fs.readdirSync(path.join(dir, "cola"));
+const pedir = (mod, jugador = "Amigo") => requestMod(url, pid(mod), jugador);
+const pedido = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(dir, "cola", cola()[0]), "utf8")).mods);
 
 before(async () => {
   if (!openssl) return;
@@ -66,11 +67,11 @@ before(async () => {
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=prueba", "-keyout", c("key.pem"), "-out", c("cert.pem")], { stdio: "ignore" });
   const der = execFileSync("openssl", ["x509", "-in", c("cert.pem"), "-outform", "DER"]);
   fs.writeFileSync(c("ip"), "10.0.0.1\n");
-  fs.writeFileSync(c("claves.json"), JSON.stringify({ Amigo: createHash("sha256").update(KEY).digest("hex") }));
+  fs.writeFileSync(c("jugadores.json"), JSON.stringify(["Amigo", "Otra"]));
   fs.writeFileSync(path.join(dir, "falso.js"), FAKE);
-  code = `https://127.0.0.1:${PORT}/#sha256=${createHash("sha256").update(der).digest("hex")}&clave=${KEY}`;
+  huella = createHash("sha256").update(der).digest("hex");
   child = spawn(process.execPath, ["-r", path.join(dir, "falso.js"), path.join(__dirname, "..", "servidor", "vm", "mods-web.js")], {
-    env: { ...process.env, CONFIG: path.join(dir, "config"), LISTA: path.join(dir, "lista"), COLA: path.join(dir, "cola"), PUERTO: String(PORT), MINECRAFT: "1.21.1", NEOFORGE: "21.1.269" },
+    env: { ...process.env, CONFIG: path.join(dir, "config"), LISTA: path.join(dir, "lista"), COLA: path.join(dir, "cola"), PUERTO: String(PORT), MINECRAFT: "1.21.1", NEOFORGE: "21.1.269", MAX_INTENTOS: "60", MAX_SOLICITUDES: "12" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((resolve) => child.stdout.once("data", resolve));
@@ -82,71 +83,83 @@ after(() => {
 beforeEach(() => {
   if (!openssl) return;
   lista([]);
-  fs.rmSync(peticion(), { force: true });
+  estados({});
+  for (const f of cola()) fs.rmSync(path.join(dir, "cola", f));
+  url = `https://127.0.0.1:${PORT}/pack.json#sha256=${huella}`;
 });
 const web = (name, fn) => test(name, { skip: !openssl && "falta openssl" }, fn);
 
 web("cada mod va solo donde hace falta, con sus dependencias", async () => {
-  const donde = async (...n) => Object.fromEntries((await reviewMods(code, n.map(pid))).mods.map((m) => [m.titulo, [m.servidor, m.cliente, m.elegido]]));
-  assert.deepEqual(await donde("ambos"), { ambos: [true, true, true], libreria: [true, true, false] });
-  assert.deepEqual(await donde("soloservidor"), { soloservidor: [true, false, true], libreria: [true, false, false] });
-  assert.deepEqual(await donde("grafico", "soloservidor"), {
-    grafico: [false, true, true], soloservidor: [true, false, true], libreria: [true, true, false],
-  });
-  const plan = await reviewMods(code, [pid("grafico")]);
-  assert.equal(plan.reinicio, false);
-  assert.equal(plan.mods[0].version, "release");
+  const donde = async (n) => {
+    for (const f of cola()) fs.rmSync(path.join(dir, "cola", f));
+    await pedir(n);
+    return Object.fromEntries(pedido().map((m) => [m.titulo, [m.servidor, m.cliente, m.version]]));
+  };
+  assert.deepEqual(await donde("ambos"), { ambos: [true, true, "release"], libreria: [true, true, "release"] });
+  assert.deepEqual(await donde("soloservidor"), { soloservidor: [true, false, "release"], libreria: [true, false, "release"] });
+  assert.deepEqual(await donde("grafico"), { grafico: [false, true, "release"], libreria: [false, true, "release"] });
 });
 
-web("una dependencia que solo tenían los jugadores se lleva también al servidor", async () => {
-  lista([{ proyecto: pid("libreria"), titulo: "libreria", archivo: "l.jar", servidor: false, cliente: true, necesita: [] }]);
-  const plan = await reviewMods(code, [pid("ambos")]);
-  assert.equal(plan.reinicio, true);
-  assert.deepEqual(plan.mods.map((m) => [m.titulo, m.servidor]), [["ambos", true], ["libreria", true]]);
+web("la solicitud queda pendiente, sin decir quién la hizo, y su id sale de los archivos", async () => {
+  const { id } = await pedir("ambos");
+  assert.deepEqual(cola(), [`${id}.json`]);
+  const todo = await modRequests(url);
+  assert.equal(JSON.stringify(todo).includes("Amigo"), false);
+  const [s] = todo.solicitudes;
+  assert.deepEqual([s.id, s.proyecto, s.estado], [id, pid("ambos"), "pendiente"]);
+  assert.equal(createHash("sha256").update(s.mods).digest("hex").slice(0, 32), id);
 });
 
-web("rechaza lo que no se puede instalar", async () => {
-  await assert.rejects(reviewMods(code, [pid("fabric")]), /fabric no tiene versión para NeoForge 1\.21\.1/);
-  await assert.rejects(reviewMods(code, [pid("pidefabric")]), /pidefabric necesita fabric/);
-  await assert.rejects(reviewMods(code, [pid("ambos"), pid("enemigo")]), /no es compatible/);
-  await assert.rejects(reviewMods(code, ["../../aa"]), /no válida/);
-  await assert.rejects(reviewMods(code, Array(11).fill(pid("ambos"))), /como mucho 10/);
+web("no se puede repetir, insistir con lo rechazado ni pedir lo que ya está", async () => {
+  const { id } = await pedir("libreria");
+  await assert.rejects(pedir("libreria", "Otra"), /ya está solicitado/);
+  fs.rmSync(path.join(dir, "cola", `${id}.json`));
+  estados({ [id]: { estado: "rechazada", motivo: "Da ventaja", proyecto: pid("libreria"), titulo: "libreria", fecha: "" } });
+  await assert.rejects(pedir("libreria"), /ya se rechazó: Da ventaja/);
   lista([{ proyecto: pid("ambos"), titulo: "ambos", servidor: true, cliente: true, necesita: [] }]);
-  await assert.rejects(addMods(code, [pid("ambos")]), /ya está añadido/);
+  await assert.rejects(pedir("ambos"), /ya está añadido/);
 });
 
-web("deja una sola petición y avisa de que está en marcha", async () => {
-  const r = await Promise.allSettled([addMods(code, [pid("ambos")]), addMods(code, [pid("libreria")])]);
+web("dos personas a la vez no duplican la solicitud", async () => {
+  const r = await Promise.allSettled([pedir("libreria"), pedir("libreria", "Otra")]);
   assert.deepEqual(r.map((x) => x.status).sort(), ["fulfilled", "rejected"]);
-  const p = JSON.parse(fs.readFileSync(peticion(), "utf8"));
-  assert.equal(p.por, "Amigo");
-  assert.deepEqual(fs.readdirSync(path.join(dir, "cola")), ["peticion.json"]);
-  assert.equal((await serverStatus(code)).trabajo.activo, true);
+  assert.equal(cola().length, 1);
 });
 
-web("sin la clave o la huella correctas no se entra", async () => {
-  await assert.rejects(serverStatus(code.slice(0, -1)), /ya no sirve/);
-  await assert.rejects(addMods(code.slice(0, -1), [pid("ambos")]), /ya no sirve/);
-  await assert.rejects(serverStatus(code.replace(/sha256=./, (x) => x.slice(0, -1) + (x.endsWith("0") ? "1" : "0"))), /no es el servidor esperado/);
-  assert.equal(fs.existsSync(peticion()), false);
+web("rechaza a desconocidos y lo que no se puede instalar", async () => {
+  await assert.rejects(pedir("ambos", "Intruso"), /jugadores invitados/);
+  await assert.rejects(requestMod(url, "../../aa", "Amigo"), /no válida/);
+  await assert.rejects(pedir("fabric"), /fabric no tiene versión para NeoForge 1\.21\.1/);
+  await assert.rejects(pedir("pidefabric"), /pidefabric necesita fabric/);
+  lista([{ proyecto: pid("ambos"), titulo: "ambos", servidor: true, cliente: true, necesita: [] }]);
+  await assert.rejects(pedir("enemigo"), /no es compatible/);
+  assert.deepEqual(cola(), []);
+});
+
+web("los launchers antiguos ya no pueden añadir mods directamente", async () => {
+  const { requestPinned } = require("../dist/core/pinned");
+  await assert.rejects(requestPinned(requestAddress(url), "/mods", { proyectos: [pid("ambos")] }), /launcher es antiguo/);
+});
+
+web("con otra huella no se conecta", async () => {
+  const otra = url.replace(/.$/, (x) => (x === "0" ? "1" : "0"));
+  await assert.rejects(modRequests(otra), /no es el servidor esperado/);
+  assert.throws(() => requestAddress("https://1.2.3.4/pack.json"), /no está conectado/);
 });
 
 web("la lista para los launchers no lleva los mods que son solo del servidor", async () => {
   const mod = (n, cliente) => ({ archivo: `${n}.jar`, url: `https://cdn.modrinth.com/${n}.jar`, sha1: "a".repeat(40), tamano: 5, servidor: true, cliente });
   lista([mod("a", true), mod("b", false)]);
-  const paths = new GamePaths(path.join(dir, "juego"));
-  const pack = await loadManifest(paths, manifestFromCode(code));
+  const pack = await loadManifest(new GamePaths(path.join(dir, "juego")), url);
   assert.deepEqual(pack.mods.map((m) => m.file), ["a.jar"]);
   assert.deepEqual(pack.server, { host: "10.0.0.1", port: 25565 });
 });
 
-test("código de acceso y dirección de la lista", () => {
-  const good = `https://1.2.3.4:8443/#sha256=${"A".repeat(64)}&clave=abc`;
-  assert.equal(parseCode(` ${good} `).key, "abc");
-  for (const bad of ["", "hola", "https://1.2.3.4:8443/", good.replace("https", "http"), good.replace("&clave=abc", "")]) {
-    assert.throws(() => parseCode(bad), /código no es válido/);
+web("hay un límite de solicitudes por dirección", async () => {
+  let ultimo;
+  for (let i = 0; i < 25 && !ultimo; i++) {
+    for (const f of cola()) fs.rmSync(path.join(dir, "cola", f));
+    ultimo = await pedir("libreria").then(() => null, (e) => e.message);
   }
-  const s = normalizeSettings({ modCode: good });
-  assert.equal(manifestAddress(s, { manifestUrl: "" }), `https://1.2.3.4:8443/pack.json#sha256=${"a".repeat(64)}`);
-  assert.equal(manifestAddress(s, { manifestUrl: "https://serie" }), "https://serie");
+  assert.match(ultimo, /mods al día|Demasiados intentos/);
 });

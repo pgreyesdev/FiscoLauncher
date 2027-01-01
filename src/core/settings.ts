@@ -1,7 +1,6 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { manifestFromCode, parseCode } from "./addmods";
 import { validateManifest, type PackManifest } from "./modpack";
 
 /** Ajustes de cada jugador. Las cadenas vacías significan "usar lo que venga de serie". */
@@ -13,8 +12,6 @@ export interface Settings {
   shaders: boolean;
   server: string;
   manifestUrl: string;
-  /** Código para añadir mods al servidor. Solo lo tiene quien lo haya recibido del dueño. */
-  modCode: string;
 }
 
 /** Valores de serie del launcher (config/launcher.json), iguales para todos los jugadores. */
@@ -42,7 +39,6 @@ export function normalizeSettings(raw: unknown, maxMemory = maxMemoryMb()): Sett
     shaders: r.shaders === true,
     server: text(r.server),
     manifestUrl: text(r.manifestUrl),
-    modCode: text(r.modCode),
   };
 }
 
@@ -56,7 +52,6 @@ export async function saveSettings(file: string, raw: unknown): Promise<Settings
     throw new Error("La dirección de la lista de mods debe empezar por http:// o https://");
   }
   if (/[\s/]/.test(s.server)) throw new Error("La dirección del servidor debe ser como mc.ejemplo.es o mc.ejemplo.es:25565");
-  if (s.modCode) parseCode(s.modCode);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, JSON.stringify(s, null, 2), { mode: 0o600 });
   return s;
@@ -69,7 +64,7 @@ export async function loadConfig(file: string): Promise<LauncherConfig> {
 
 /** Lista de mods que hay que usar, o "" si no hay ninguna. */
 export function manifestAddress(s: Settings, config: LauncherConfig): string {
-  return s.manifestUrl || config.manifestUrl || manifestFromCode(s.modCode);
+  return s.manifestUrl || config.manifestUrl;
 }
 
 /** Servidor al que entrar: el que ponga el jugador en ajustes o, si no, el del pack. */

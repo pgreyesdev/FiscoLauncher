@@ -3,12 +3,11 @@ import tls from "node:tls";
 
 /**
  * Dirección de un servidor sin dominio. Usa un certificado propio, y lo que demuestra que es el
- * auténtico es la huella que va detrás de la almohadilla: https://1.2.3.4:8443/#sha256=…&clave=…
+ * auténtico es la huella que va detrás de la almohadilla: https://1.2.3.4:8443/pack.json#sha256=…
  */
 export interface PinnedAddress {
   url: URL;
   sha256: string;
-  key?: string;
 }
 
 export function parsePinned(text: string): PinnedAddress | null {
@@ -18,14 +17,13 @@ export function parsePinned(text: string): PinnedAddress | null {
   } catch {
     return null;
   }
-  const data = new URLSearchParams(url.hash.slice(1));
-  const sha256 = data.get("sha256")?.toLowerCase() ?? "";
+  const sha256 = new URLSearchParams(url.hash.slice(1)).get("sha256")?.toLowerCase() ?? "";
   if (url.protocol !== "https:" || !/^[0-9a-f]{64}$/.test(sha256)) return null;
   url.hash = "";
-  return { url, sha256, key: data.get("clave") ?? undefined };
+  return { url, sha256 };
 }
 
-/** Conecta y comprueba la huella antes de enviar nada, para no darle la clave a un impostor. */
+/** Conecta y comprueba la huella antes de enviar nada. */
 function connect({ url, sha256 }: PinnedAddress, timeoutMs: number): Promise<tls.TLSSocket> {
   return new Promise((resolve, reject) => {
     const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -56,7 +54,6 @@ export async function requestPinned<T>(address: PinnedAddress, path: string, bod
         createConnection: () => socket,
         headers: {
           ...(payload !== undefined && { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }),
-          ...(address.key && { Authorization: `Bearer ${address.key}` }),
         },
       },
       (res) => {

@@ -63,8 +63,8 @@ services:
       TZ: Europe/Madrid
     logging: *registro
 
-  # Para añadir mods desde el launcher. Se ve desde internet: no tiene acceso a Minecraft, a la consola
-  # ni a Docker. Solo deja la petición en cola/, y la instala mods.py desde fuera.
+  # Para pedir mods desde el launcher. Se ve desde internet: no tiene acceso a Minecraft, a la consola ni
+  # a Docker. Solo deja solicitudes en cola/. Las aceptadas las instala mods.py desde fuera.
   mods:
     image: node:22-alpine
     container_name: minecraft-mods

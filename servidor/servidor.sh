@@ -12,9 +12,9 @@ Uso: ./servidor.sh ORDEN
   expulsar NOMBRE      ya no le deja entrar
   admin NOMBRE         lo hace administrador (solo después de que se registre en el juego)
   consola ORDEN...     manda una orden a Minecraft, por ejemplo: consola say hola
-  clave NOMBRE         crea un código para que esa persona añada mods desde el launcher
-  claves               quién tiene código
-  anular NOMBRE        su código deja de servir
+  solicitudes          mods que han pedido los jugadores desde el launcher
+  aceptar ID...        instala esos mods, con una copia antes y un reinicio
+  rechazar ID [MOTIVO] no se instala, y quien lo pidió ve el motivo
   mods                 mods añadidos y dirección de la lista para los launchers
   importar ARCHIVO     añade de golpe una lista de mods (una línea "mod" o "mod:versión" por mod)
   quitar-mod MOD       retira un mod (sus bloques y objetos desaparecen del mundo)
@@ -67,8 +67,11 @@ case "$orden" in
     minecraft op "$1"
     ;;
   consola) [ $# -gt 0 ] || fallo "falta la orden"; minecraft "$@" ;;
-  clave|anular) nombre_valido "${1:-}"; en_vm "sudo python3 /opt/minecraft/mods.py $orden $1" ;;
-  claves) en_vm "sudo python3 /opt/minecraft/mods.py claves" ;;
+  solicitudes) en_vm "sudo python3 /opt/minecraft/mods.py solicitudes" ;;
+  aceptar|rechazar)
+    [ $# -gt 0 ] || fallo "falta la solicitud. Míralas con: ./servidor.sh solicitudes"
+    en_vm "sudo python3 /opt/minecraft/mods.py $orden $(printf '%q ' "$@")"
+    ;;
   mods) en_vm "sudo python3 /opt/minecraft/mods.py lista; sudo python3 /opt/minecraft/mods.py direccion" ;;
   importar)
     [ -f "${1:-}" ] || fallo "no encuentro el archivo ${1:-}"

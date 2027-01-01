@@ -1,29 +1,39 @@
 #!/usr/bin/env python3
 """Gestiona los mods del servidor. Se ejecuta en la máquina, como root.
 
-  mods.py aplicar          instala la petición pendiente (lo lanza systemd cuando llega una)
+  mods.py vigilar          busca solicitudes aceptadas o rechazadas (lo lanza systemd cada dos minutos)
+  mods.py aplicar          instala la petición pendiente (lo lanza systemd cuando hay una)
+  mods.py solicitudes      mods que han pedido los jugadores
+  mods.py aceptar ID...    acepta solicitudes (bastan los primeros caracteres)
+  mods.py rechazar ID [MOTIVO]
   mods.py lista            mods añadidos
   mods.py quitar MOD       retira un mod (solo el dueño del servidor, desde servidor.sh)
-  mods.py clave NOMBRE     crea el código de acceso de una persona
-  mods.py claves           personas con código
-  mods.py anular NOMBRE    anula su código
   mods.py importar         pide de golpe la lista que llegue por la entrada (mod o mod:versión por línea)
   mods.py direccion        dirección de la lista de mods para los launchers
 
-El servicio que se ve desde internet (mods-web.js) no puede tocar el servidor: solo deja una petición
-en mods/cola. Este programa la vuelve a comprobar y la instala.
+El servicio que se ve desde internet (mods-web.js) solo deja solicitudes en mods/cola. Se aceptan aquí, o en
+servidor/mods-aceptados.json de la rama main del repositorio, donde solo puede escribir el dueño. Así se
+pueden aceptar desde cualquier sitio sin abrir nada ni guardar claves en la máquina.
 """
-import fcntl, hashlib, json, os, re, secrets, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request, uuid
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(DIR, "data")
 # Dentro de data/ para que entre en las copias: al restaurar una, la lista cuadra con sus mods.
 LISTA = os.path.join(DATA, "fiscolauncher", "mods.json")
-PETICION = os.path.join(DIR, "mods", "cola", "peticion.json")
+COLA = os.path.join(DIR, "mods", "cola")
+# Fuera de cola/: si alguien se colara en el servicio web, no podría mandar instalar nada.
+PETICION = os.path.join(DIR, "mods", "peticion.json")
 CONFIG = os.path.join(DIR, "mods", "config")
 ESTADO = os.path.join(CONFIG, "estado.json")
 INSTALANDO = os.path.join(CONFIG, "instalando.json")
-CLAVES = os.path.join(CONFIG, "claves.json")
+SOLICITUDES = os.path.join(CONFIG, "solicitudes.json")
+USADAS = os.path.join(CONFIG, "aceptaciones-usadas.json")
+JUGADORES = os.path.join(CONFIG, "jugadores.json")
+ACEPTADOS = os.environ.get(
+    "ACEPTADOS", "https://api.github.com/repos/pgreyesdev/FiscoLauncher/contents/servidor/mods-aceptados.json?ref=main"
+)
+DIAS_SOLICITUD = 30
 UID_MINECRAFT = 1000
 ESPERA_ARRANQUE = int(os.environ.get("ESPERA_ARRANQUE", 900))
 ESPERA_JUGADORES = int(os.environ.get("ESPERA_JUGADORES", 60))
@@ -89,7 +99,7 @@ def esperar_arranque():
 
 
 def comprobar_mod(m):
-    """La petición viene del servicio expuesto a internet: aquí no se da nada por bueno."""
+    """La solicitud viene del servicio expuesto a internet: aquí no se da nada por bueno."""
     ok = (
         isinstance(m, dict)
         and all(isinstance(m.get(k), str) for k in ("proyecto", "slug", "titulo", "version", "archivo", "url", "sha1", "sha512"))
@@ -165,6 +175,10 @@ def arrancar():
         raise RuntimeError(r.stderr)
 
 
+def unir(a, b):
+    return {**a, "servidor": a["servidor"] or b["servidor"], "cliente": a["cliente"] or b["cliente"]}
+
+
 def instalar(peticion, fase):
     if deshacer():
         # La máquina se apagó a mitad de una instalación: se vuelve al punto de partida.
@@ -177,6 +191,8 @@ def instalar(peticion, fase):
     por = str(peticion.get("por", ""))[:40]
     carpeta = os.path.join(DATA, "mods")
     previos = {m["proyecto"]: m for m in lista}
+    # De lo que ya está se mantiene la versión: entre la solicitud y ahora ha podido entrar con otro mod.
+    nuevos = [unir(previos[m["proyecto"]], m) if m["proyecto"] in previos else m for m in nuevos]
     # Un mod ya añadido solo puede volver a entrar para llegar a donde no estaba (jugadores o servidor).
     al_servidor = [m for m in nuevos if m["servidor"] and not previos.get(m["proyecto"], {}).get("servidor")]
     archivos = [m["archivo"].lower() for m in nuevos]
@@ -247,41 +263,138 @@ def guardar_registro():
 
 
 def aplicar():
-    try:
-        # Sin seguir enlaces: la carpeta la escribe el servicio web.
-        fd = os.open(PETICION, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except FileNotFoundError:
+    datos = leer(PETICION, None)
+    if datos is None:
         return
-    except OSError:
-        os.remove(PETICION)
-        return
-    with os.fdopen(fd, "rb") as f:
-        texto = f.read(1 << 20)
-    try:
-        peticion = json.loads(texto)
-    except ValueError:
-        peticion = None
-    datos = peticion if isinstance(peticion, dict) else {}
-    base = {"id": str(datos.get("id", ""))[:40], "por": str(datos.get("por", ""))[:40], "titulos": []}
+    base = {"id": datos["id"], "titulos": datos["titulos"]}
 
     def fase(nombre, mensaje):
         print(f"{nombre}: {mensaje}", flush=True)
         guardar(ESTADO, {**base, "fase": nombre, "mensaje": mensaje})
 
+    fallo = "Ha fallado algo en el servidor."
     try:
         with cerrojo():
-            base["titulos"] = [str(t)[:100] for t in datos.get("titulos", [])][:20]
-            instalar(peticion, fase)
+            instalar(datos, fase)
+        fallo = None
         fase("listo", "Mods añadidos.")
     except Fallo as e:
-        fase("error", str(e))
+        fallo = str(e)
+        fase("error", fallo)
     except Exception:
         fase("error", "Ha fallado algo en el servidor. Avisa al dueño.")
         deshacer()
         arrancar()
         raise
     finally:
+        for s in datos.get("solicitudes", []):
+            resolver(s, "fallida" if fallo else "instalada", fallo or "")
         os.remove(PETICION)
+
+
+def pedir(mods, titulos, por, solicitudes=()):
+    """Deja una petición para que systemd lance "aplicar": así sigue aunque se corte la conexión."""
+    pedido = uuid.uuid4().hex
+    guardar(PETICION, {"id": pedido, "por": por, "titulos": titulos, "mods": mods, "solicitudes": list(solicitudes)})
+    return pedido
+
+
+def pendientes():
+    """Solicitudes de cola/ que no han cambiado desde que se hicieron. {id: solicitud}"""
+    buenas = {}
+    for archivo in sorted(os.listdir(COLA))[:200]:
+        ruta, ident = os.path.join(COLA, archivo), archivo[:-5]
+        if not re.fullmatch(r"[0-9a-f]{32}\.json", archivo):
+            continue
+        try:
+            # Sin seguir enlaces: la carpeta la escribe el servicio web.
+            with os.fdopen(os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+                s = json.loads(f.read(1 << 20))
+            if hashlib.sha256(s["mods"].encode()).hexdigest()[:32] != ident:
+                raise ValueError("no coincide con su identificador")
+            mods = [comprobar_mod(m) for m in json.loads(s["mods"])]
+            if not mods or time.time() - os.path.getmtime(ruta) > DIAS_SOLICITUD * 86400:
+                raise ValueError("vacía o caducada")
+            buenas[ident] = {"mods": mods, "por": str(s["por"])[:16], "titulo": mods[0]["titulo"][:100], "proyecto": mods[0]["proyecto"], "fecha": str(s["fecha"])[:10]}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, Fallo) as e:
+            print(f"Se descarta la solicitud {ident}: {e}")
+            os.remove(ruta)
+    return buenas
+
+
+def resolver(ident, estado, motivo=""):
+    """Apunta qué ha pasado con una solicitud. Las fallidas se quedan en la cola para poder repetirlas."""
+    hechas = leer(SOLICITUDES, {})
+    s = pendientes().get(ident) or hechas.get(ident) or {}
+    hechas[ident] = {k: s.get(k, "") for k in ("proyecto", "titulo", "por", "fecha")} | {
+        "estado": estado, "motivo": motivo[:200], "resuelta": time.time()
+    }
+    # Las rechazadas no se olvidan, para que no se pueda insistir con lo mismo.
+    hechas = {i: h for i, h in hechas.items() if h["estado"] == "rechazada" or time.time() - h["resuelta"] < DIAS_SOLICITUD * 86400}
+    guardar(SOLICITUDES, hechas)
+    if estado in ("instalada", "rechazada"):
+        try:
+            os.remove(os.path.join(COLA, f"{ident}.json"))
+        except FileNotFoundError:
+            pass
+
+
+def aceptar(idents, cola):
+    """Junta varias solicitudes en una instalación, para reiniciar una sola vez."""
+    mods = {}
+    for i in idents:
+        for m in cola[i]["mods"]:
+            mods[m["proyecto"]] = unir(mods[m["proyecto"]], m) if m["proyecto"] in mods else m
+    for i in idents:
+        resolver(i, "aceptada")
+    por = ", ".join(dict.fromkeys(cola[i]["por"] for i in idents))
+    return pedir(list(mods.values()), [cola[i]["titulo"] for i in idents], por, idents)
+
+
+def vigilar():
+    # El servicio web no puede leer la lista blanca: se le pasan solo los nombres.
+    guardar(JUGADORES, [j["name"] for j in leer(os.path.join(DATA, "whitelist.json"), [])])
+    with cerrojo(".solicitudes.lock"):
+        cola = pendientes()
+        if not cola or os.path.exists(PETICION):
+            return
+        pet = urllib.request.Request(ACEPTADOS, headers={"User-Agent": "servidor-mods/1.0", "Accept": "application/vnd.github.raw+json"})
+        try:
+            with urllib.request.urlopen(pet, timeout=20) as r:
+                decidido = json.loads(r.read(1 << 20))
+            aceptadas, rechazadas = [str(a) for a in decidido["aceptar"]], dict(decidido["rechazar"])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"No se han podido leer las aceptaciones: {e}")
+            return
+        for i, motivo in rechazadas.items():
+            if i in cola:
+                resolver(i, "rechazada", str(motivo))
+                del cola[i]
+        # Cada aceptación vale una vez. Para repetir una que falló se añade otra como "id#2".
+        usadas = leer(USADAS, [])
+        nuevas = [a for a in aceptadas if a not in usadas and a.split("#")[0] in cola]
+        # Si Minecraft está parado o arrancando, se espera a la próxima vuelta.
+        if nuevas and salud()[0] == "healthy":
+            guardar(USADAS, usadas + nuevas)
+            aceptar(list(dict.fromkeys(a.split("#")[0] for a in nuevas)), cola)
+
+
+def buscar(inicio, cola):
+    hay = [i for i in cola if len(inicio) >= 4 and i.startswith(inicio)]
+    if len(hay) != 1:
+        sys.exit(f"No hay una única solicitud que empiece por {inicio}. Míralas con: ./servidor.sh solicitudes")
+    return hay[0]
+
+
+def ver_solicitudes():
+    hechas = leer(SOLICITUDES, {})
+    cola = pendientes()
+    for i, s in cola.items():
+        fallo = f"  (falló: {hechas[i]['motivo']})" if hechas.get(i, {}).get("estado") == "fallida" else ""
+        mas = f", con {nombres(s['mods'][1:])}" if s["mods"][1:] else ""
+        print(f"{i[:8]}  {nombres(s['mods'][:1])}{mas}  (lo pide {s['por']}, {s['fecha']})  https://modrinth.com/mod/{s['proyecto']}{fallo}")
+    if not cola:
+        print("No hay solicitudes pendientes.")
 
 
 def quitar(nombre):
@@ -311,27 +424,41 @@ def quitar(nombre):
 
 
 def importar():
-    """El servicio web prepara la petición y systemd la instala, igual que las del launcher."""
-    if subprocess.run(["docker", "exec", "-i", "minecraft-mods", "node", "/app/mods-web.js", "importar"]).returncode:
+    """El servicio web busca los mods en Modrinth, y aquí se pide la instalación."""
+    r = subprocess.run(["docker", "exec", "-i", "minecraft-mods", "node", "/app/mods-web.js", "importar"], stdout=subprocess.PIPE, text=True)
+    if r.returncode:
         sys.exit(1)
-    pedido = (leer(PETICION, None) or {}).get("id")
-    estado, anterior = {}, None
-    while pedido and os.path.exists(PETICION):
+    mods = json.loads(r.stdout)
+    if not mods:
+        sys.exit("Todos esos mods ya están.")
+    with cerrojo(".solicitudes.lock"):
+        if os.path.exists(PETICION):
+            sys.exit("Ya se están añadiendo otros mods. Espera a que termine.")
+        print(f"Se van a añadir {len(mods)} mods.")
+        titulos = [m["titulo"] for m in mods if m.pop("elegido", False)]
+        pedido = pedir(mods, titulos, "dueño")
+    seguir(pedido)
+
+
+def seguir(pedido):
+    """Va contando cómo va una petición hasta que termina."""
+    anterior = None
+    while True:
+        sigue = os.path.exists(PETICION)
         estado = leer(ESTADO, {})
         if estado.get("id") == pedido and estado["mensaje"] != anterior:
             anterior = estado["mensaje"]
             print(anterior, flush=True)
+        if not sigue:
+            break
         time.sleep(1)
-    if pedido:
-        estado = leer(ESTADO, {})
-        if estado["fase"] != "listo":
-            sys.exit(estado["mensaje"])
-        print(estado["mensaje"])
+    if estado.get("fase") != "listo":
+        sys.exit(1)
 
 
-def cerrojo():
+def cerrojo(nombre=".cambios.lock"):
     """Para que no coincidan dos cambios, ni un cambio con restaurar.sh."""
-    f = open(os.path.join(DIR, ".cambios.lock"), "w")
+    f = open(os.path.join(DIR, nombre), "w")
     fcntl.flock(f, fcntl.LOCK_EX)
     return f
 
@@ -343,33 +470,25 @@ def direccion():
         return f"https://{f.read().strip()}:8443", huella
 
 
-def clave(nombre):
-    if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", nombre):
-        sys.exit("Escribe un nombre de 3 a 16 letras, números o _")
-    claves = leer(CLAVES, {})
-    if any(n.lower() == nombre.lower() for n in claves):
-        sys.exit(f"{nombre} ya tiene código. Para darle otro, anula antes el suyo: ./servidor.sh anular {nombre}")
-    base, huella = direccion()
-    secreto = secrets.token_urlsafe(32)
-    # Solo se guarda el resumen: el código no se puede volver a consultar.
-    claves[nombre] = hashlib.sha256(secreto.encode()).hexdigest()
-    guardar(CLAVES, claves)
-    print(f"Código de {nombre}. Pásaselo en privado, porque no se vuelve a mostrar:\n\n{base}/#sha256={huella}&clave={secreto}\n")
-
-
-def anular(nombre):
-    claves = leer(CLAVES, {})
-    quedan = {n: h for n, h in claves.items() if n.lower() != nombre.lower()}
-    if len(quedan) == len(claves):
-        sys.exit(f"{nombre} no tiene código")
-    guardar(CLAVES, quedan)
-    print(f"El código de {nombre} ya no sirve.")
-
-
 def main():
     orden, *args = sys.argv[1:] or [""]
     if orden == "aplicar":
         aplicar()
+    elif orden == "vigilar":
+        vigilar()
+    elif orden == "solicitudes":
+        ver_solicitudes()
+    elif orden == "aceptar" and args:
+        with cerrojo(".solicitudes.lock"):
+            if os.path.exists(PETICION):
+                sys.exit("Ya se están añadiendo otros mods. Espera a que termine.")
+            cola = pendientes()
+            pedido = aceptar(list(dict.fromkeys(buscar(a, cola) for a in args)), cola)
+        seguir(pedido)
+    elif orden == "rechazar" and args:
+        with cerrojo(".solicitudes.lock"):
+            resolver(buscar(args[0], pendientes()), "rechazada", " ".join(args[1:]))
+        print("Solicitud rechazada.")
     elif orden == "lista":
         for m in leer(LISTA, []):
             donde = "servidor y jugadores" if m["servidor"] and m["cliente"] else "servidor" if m["servidor"] else "jugadores"
@@ -382,12 +501,6 @@ def main():
                 sys.exit(str(e))
     elif orden == "importar":
         importar()
-    elif orden == "clave" and args:
-        clave(args[0])
-    elif orden == "claves":
-        print("\n".join(leer(CLAVES, {})) or "Nadie tiene código todavía.")
-    elif orden == "anular" and args:
-        anular(args[0])
     elif orden == "direccion":
         base, huella = direccion()
         print(f"{base}/pack.json#sha256={huella}")
