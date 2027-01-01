@@ -38,6 +38,7 @@ modernfix:sKWZJdbL  # ModernFix 5.29.2+mc1.21.1
 sodium:npJ9iftz  # Sodium mc1.21.1-0.8.15-neoforge
 chunky:LuFhm4eU  # Chunky 1.4.23
 spark:v5qtqRQi  # spark 1.10.124-neoforge
+anti-xray:XUpyMp6c  # AntiXray 1.4.8+1.21.1 (solo en el servidor)
 
 # Ajustes propios (kubejs/)
 kubejs:GDXCpKlp  # KubeJS 2101.7.2-build.381
