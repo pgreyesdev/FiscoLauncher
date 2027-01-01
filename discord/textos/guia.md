@@ -13,7 +13,7 @@ Cada jugador puede reclamar 25 trozos de 16x16 bloques. Los miembros de un dúo 
 - Una base ajena solo se rompe con **explosivos**.
 - Con dinamita en la mano, haz clic derecho apuntando lejos para lanzarla encendida.
 - Si consigues entrar, puedes abrir los cofres con la mano vacía.
----
+
 ## 🩸 Combate
 - Un golpe de otro jugador quita como mucho el 35 % de la vida.
 - Si te desconectas en plena pelea, mueres.

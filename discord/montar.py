@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Prepara el servidor de Discord: roles, canales, permisos, moderación y textos.
+"""Prepara el servidor de Discord: roles, canales, permisos y moderación.
 
-Se puede repetir: lo que ya existe se reutiliza y los textos se actualizan.
-No borra canales con contenido ni mensajes de nadie. El token no se guarda.
+Se puede repetir: lo que ya existe se reutiliza. No borra canales con contenido
+ni toca los mensajes de nadie. El token no se guarda.
+Los textos los publica el dueño, porque en Discord solo edita un mensaje quien lo escribió.
 """
 import base64
 import getpass
@@ -16,7 +17,7 @@ from pathlib import Path
 
 API = "https://discord.com/api/v10"
 AQUI = Path(__file__).resolve().parent
-TEXTOS = AQUI / "textos"
+TEXTOS = "https://github.com/pgreyesdev/FiscoLauncher/blob/main/discord/textos/"
 ICONO = AQUI.parent / "build" / "icon.png"
 MAX_ICONO = 256 * 1024
 
@@ -50,7 +51,7 @@ ROLES = [
 ]
 
 # acceso: "todos", "lectura" (solo escribe el equipo) o "equipo" (solo lo ve el equipo).
-# texto: archivo de textos/ que se publica. Una línea «---» separa dos mensajes.
+# texto: archivo de textos/ que el dueño copia y publica en ese canal.
 CANALES = [
     ("📌 Información", "lectura", [
         {"name": "📜・reglas", "topic": "Léelas antes de jugar.", "texto": "reglas.md"},
@@ -199,35 +200,6 @@ def preparar_canales(api, servidor, moderador):
     return ids
 
 
-def leer_mensajes(archivo):
-    texto = (TEXTOS / archivo).read_text(encoding="utf-8")
-    mensajes = [m.strip() for m in re.split(r"(?m)^---[ \t]*$", texto) if m.strip()]
-    for m in mensajes:
-        # Discord cuenta en unidades UTF-16: un emoji puede valer por dos.
-        largo = len(m.encode("utf-16-le")) // 2
-        if largo > 2000:
-            sys.exit(f"Un mensaje de textos/{archivo} tiene {largo} caracteres y el máximo es 2000. "
-                     "Divídelo con una línea ---")
-    return mensajes
-
-
-def publicar_textos(api, bot, canales, ids):
-    for canal, mensajes in canales:
-        ruta = f"/channels/{ids[clave(canal), TEXTO]}/messages"
-        previos = [m for m in api("GET", ruta + "?limit=100")
-                   if m["author"]["id"] == bot and m["type"] == 0]
-        previos.sort(key=lambda m: int(m["id"]))
-        for i, contenido in enumerate(mensajes):
-            datos = {"content": contenido, "flags": 4, "allowed_mentions": {"parse": []}}
-            if i < len(previos):
-                api("PATCH", f"{ruta}/{previos[i]['id']}", datos)
-            else:
-                api("POST", ruta, datos)
-        for sobrante in previos[len(mensajes):]:  # solo mensajes de este bot
-            api("DELETE", f"{ruta}/{sobrante['id']}")
-        print(f"  ✓ {canal}")
-
-
 def preparar_filtro(api, servidor, moderador, avisos):
     avisar = {"type": 2, "metadata": {"channel_id": avisos}}
 
@@ -301,17 +273,12 @@ def elegir_servidor(api, app_id):
 
 
 def main():
-    # Se leen antes de tocar nada, para no quedarse a medias si alguno está mal.
-    textos = [(c["name"], leer_mensajes(c["texto"]))
-              for _, _, canales in CANALES for c in canales if "texto" in c]
-
     print("Pega el token del bot y pulsa Intro. No se verá al pegarlo ni se guardará.")
     token = getpass.getpass("Token: ").strip()
     if not token:
         sys.exit("No has pegado ningún token.")
     api = Discord(token)
     try:
-        bot = api("GET", "/users/@me")["id"]
         app_id = api("GET", "/applications/@me")["id"]
     except ErrorDiscord as e:
         if e.estado == 401:
@@ -323,14 +290,17 @@ def main():
     roles = preparar_roles(api, servidor)
     print("Canales")
     ids = preparar_canales(api, servidor, roles["Moderador"])
-    print("Textos")
-    publicar_textos(api, bot, textos, ids)
     print("Filtro de mensajes")
     preparar_filtro(api, servidor, roles["Moderador"], ids["avisos-automáticos", TEXTO])
     ajustar_servidor(api, servidor, ids)
 
     api("DELETE", f"/users/@me/guilds/{servidor}")
     print("\nListo. El bot ya se ha ido del servidor: no hace falta para nada más.")
+    print("\nPublica tú los textos, para poder editarlos cuando quieras. Copia cada uno en su canal:")
+    for _, _, canales in CANALES:
+        for canal in canales:
+            if "texto" in canal:
+                print(f"  {canal['name']}: {TEXTOS}{canal['texto']}")
 
 
 if __name__ == "__main__":
