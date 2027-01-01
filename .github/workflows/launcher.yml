@@ -1,0 +1,77 @@
+name: Launcher
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  empaquetar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FiscoLauncher-${{ runner.os }}
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+            release/*.dmg
+            release/*.AppImage
+          if-no-files-found: error
+      # Si el actualizador fallara, habría que pedir a todos que descargaran el launcher a mano.
+      - name: Probar una actualización de verdad
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./test/actualizacion.ps1
+
+  # Al llegar a main una versión que aún no está publicada, crea su release. Los launchers de Windows
+  # se actualizan con ella. Sin la dirección de la lista de mods no se publica nada.
+  publicar:
+    if: github.event_name == 'push'
+    needs: empaquetar
+    runs-on: ubuntu-latest
+    concurrency: publicar
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        run: |
+          etiqueta="v$(jq -r .version package.json)"
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+          if [ -z "$(jq -r .manifestUrl config/launcher.json)" ]; then
+            echo "::notice::Falta manifestUrl en config/launcher.json: no se publica"
+          elif gh release view "$etiqueta" >/dev/null 2>&1; then
+            echo "$etiqueta ya está publicada"
+          else
+            echo "publicar=si" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.publicar
+        uses: actions/download-artifact@v6
+        with:
+          path: release
+          merge-multiple: true
+      - if: steps.version.outputs.publicar
+        run: gh release create "$ETIQUETA" release/* --title "$ETIQUETA" --target "$GITHUB_SHA"
+        env:
+          ETIQUETA: ${{ steps.version.outputs.etiqueta }}

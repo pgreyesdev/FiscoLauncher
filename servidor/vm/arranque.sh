@@ -14,8 +14,9 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 systemctl enable --now docker 2>/dev/null || true
 
-mkdir -p "$DIR/data" "$DIR/copias"
+mkdir -p "$DIR/data/fiscolauncher" "$DIR/copias" "$DIR/mods/config" "$DIR/mods/cola"
 chown 1000:1000 "$DIR/data" "$DIR/copias"
+chown 1001:1001 "$DIR/mods/cola"
 cd "$DIR"
 dato fl-compose > compose.yml.nuevo && mv compose.yml.nuevo compose.yml
 for s in subir:subir-copias restaurar:restaurar lista:lista-blanca; do
@@ -23,6 +24,42 @@ for s in subir:subir-copias restaurar:restaurar lista:lista-blanca; do
   chmod 755 "${s##*:}.sh.nuevo"
   mv "${s##*:}.sh.nuevo" "${s##*:}.sh"
 done
+
+for f in fl-mods:mods.py fl-mods-web:mods-web.js; do
+  dato "${f%%:*}" > "${f##*:}.nuevo"
+  chmod 644 "${f##*:}.nuevo"
+  mv "${f##*:}.nuevo" "${f##*:}"
+done
+
+# El servicio de mods no tiene dominio, así que usa un certificado propio. Los launchers comprueban su
+# huella, que va en la dirección de la lista y en los códigos: si se borra, hay que repartirlos otra vez.
+if [ ! -f mods/config/huella ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 7300 \
+    -subj /CN=fiscolauncher -keyout mods/config/key.pem -out mods/config/cert.pem 2>/dev/null
+  chown root:1001 mods/config/key.pem
+  chmod 640 mods/config/key.pem
+  openssl x509 -in mods/config/cert.pem -outform DER | sha256sum | cut -d' ' -f1 > mods/config/huella
+fi
+dato fl-ip > mods/config/ip.nuevo && mv mods/config/ip.nuevo mods/config/ip
+
+cat > /etc/systemd/system/fiscolauncher-mods.service <<TXT
+[Unit]
+Description=Instala los mods pedidos desde el launcher
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 $DIR/mods.py aplicar
+TXT
+cat > /etc/systemd/system/fiscolauncher-mods.path <<TXT
+[Unit]
+Description=Espera peticiones de mods
+[Path]
+PathExists=$DIR/mods/cola/peticion.json
+[Install]
+WantedBy=multi-user.target
+TXT
+systemctl daemon-reload
+systemctl enable --now fiscolauncher-mods.path
 
 # La contraseña de la consola remota se crea una sola vez y no sale de la máquina.
 [ -f rcon.env ] || (umask 077; echo "RCON_PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > rcon.env)
@@ -39,4 +76,9 @@ total_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
 echo "*/15 * * * * root $DIR/subir-copias.sh >> /var/log/fiscolauncher-copias.log 2>&1" > /etc/cron.d/fiscolauncher-copias
 
 docker compose pull || true
+# Si se están añadiendo mods, espera a que termine.
+exec 9> .cambios.lock
+flock 9
 docker compose up -d
+# El código del servicio de mods puede haber cambiado, y eso Compose no lo ve.
+docker compose up -d --force-recreate --no-deps mods

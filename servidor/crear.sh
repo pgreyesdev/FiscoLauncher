@@ -11,7 +11,7 @@ CUENTA="fiscolauncher-vm@${PROYECTO}.iam.gserviceaccount.com"
 
 existe() { "$@" >/dev/null 2>&1; }
 
-FICHEROS_VM="startup-script=vm/arranque.sh,fl-compose=vm/compose.yml,fl-subir=vm/subir-copias.sh,fl-restaurar=vm/restaurar.sh,fl-lista=vm/lista-blanca.sh"
+FICHEROS_VM="startup-script=vm/arranque.sh,fl-compose=vm/compose.yml,fl-subir=vm/subir-copias.sh,fl-restaurar=vm/restaurar.sh,fl-lista=vm/lista-blanca.sh,fl-mods=vm/mods.py,fl-mods-web=vm/mods-web.js"
 
 [ "$(gcloud billing projects describe "$PROYECTO" --format='value(billingEnabled)')" = "True" ] ||
   fallo "el proyecto $PROYECTO no tiene la facturación activada: https://console.cloud.google.com/billing/linkedaccount?project=$PROYECTO"
@@ -29,13 +29,17 @@ fi
 echo "==> Activando los servicios de Google Cloud (puede tardar un par de minutos)"
 gcloud services enable compute.googleapis.com iap.googleapis.com iam.googleapis.com storage.googleapis.com
 
-echo "==> Red: solo el puerto del juego abierto a internet"
+echo "==> Red: abiertos a internet solo los puertos del juego, del chat de voz y del servicio de mods"
 existe gcloud compute networks describe "$RED" ||
   gcloud compute networks create "$RED" --subnet-mode=custom
 existe gcloud compute networks subnets describe "$RED" --region="$REGION" ||
   gcloud compute networks subnets create "$RED" --network="$RED" --region="$REGION" --range=10.10.0.0/24
 existe gcloud compute firewall-rules describe fiscolauncher-juego ||
   gcloud compute firewall-rules create fiscolauncher-juego --network="$RED" --allow=tcp:25565 --source-ranges=0.0.0.0/0
+existe gcloud compute firewall-rules describe fiscolauncher-voz ||
+  gcloud compute firewall-rules create fiscolauncher-voz --network="$RED" --allow=udp:24454 --source-ranges=0.0.0.0/0
+existe gcloud compute firewall-rules describe fiscolauncher-mods ||
+  gcloud compute firewall-rules create fiscolauncher-mods --network="$RED" --allow=tcp:8443 --source-ranges=0.0.0.0/0
 # 35.235.240.0/20 son las direcciones del túnel de Google (IAP), que exige tu cuenta.
 existe gcloud compute firewall-rules describe fiscolauncher-ssh ||
   gcloud compute firewall-rules create fiscolauncher-ssh --network="$RED" --allow=tcp:22 --source-ranges=35.235.240.0/20
@@ -69,7 +73,7 @@ done
 ZONA="$(zona_vm)"
 if [ -n "$ZONA" ]; then
   echo "==> La máquina ya existe: se actualiza su configuración"
-  gcloud compute instances add-metadata "$VM" --zone="$ZONA" --metadata-from-file="$FICHEROS_VM"
+  gcloud compute instances add-metadata "$VM" --zone="$ZONA" --metadata="fl-ip=$IP" --metadata-from-file="$FICHEROS_VM"
   if [ "$(gcloud compute instances describe "$VM" --zone="$ZONA" --format='value(status)')" = RUNNING ]; then
     en_vm "sudo google_metadata_script_runner startup"
   else
@@ -85,7 +89,7 @@ else
         --boot-disk-size="${DISCO_GB}GB" --boot-disk-type=pd-balanced --no-boot-disk-auto-delete \
         --subnet="$RED" --address="$IP" --deletion-protection \
         --service-account="$CUENTA" --scopes=cloud-platform \
-        --metadata="fl-bucket=$BUCKET" --metadata-from-file="$FICHEROS_VM" 2> "$errores"; then
+        --metadata="fl-bucket=$BUCKET,fl-ip=$IP" --metadata-from-file="$FICHEROS_VM" 2> "$errores"; then
         ZONA="$zona"
         break 2
       fi
@@ -115,8 +119,9 @@ for _ in $(seq 60); do
     cat <<TXT
 
 Servidor listo. Dirección: $IP:25565
+Lista de mods, para los launchers: $(en_vm "sudo python3 /opt/minecraft/mods.py direccion")
 
-Falta que puedas entrar tú. Con tu nombre de jugador:
+Si es la primera vez, falta que puedas entrar tú. Con tu nombre de jugador:
   ./servidor.sh invitar TuNombre
 Entra al juego, regístrate con /register y después hazte administrador:
   ./servidor.sh admin TuNombre

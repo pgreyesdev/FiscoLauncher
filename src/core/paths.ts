@@ -7,6 +7,9 @@ export class GamePaths {
   get libraries() { return path.join(this.root, "libraries"); }
   get assets() { return path.join(this.root, "assets"); }
   get mods() { return path.join(this.root, "mods"); }
+  get runtimes() { return path.join(this.root, "runtime"); }
+  get installers() { return path.join(this.root, "installers"); }
+  get logs() { return path.join(this.root, "logs"); }
   versionDir(id: string) { return path.join(this.versions, id); }
   versionJson(id: string) { return path.join(this.versionDir(id), `${id}.json`); }
   versionJar(id: string) { return path.join(this.versionDir(id), `${id}.jar`); }
