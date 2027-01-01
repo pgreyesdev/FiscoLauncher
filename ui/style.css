@@ -50,3 +50,5 @@ summary { cursor: pointer; margin: 12px 0; }
 .link { padding: 0; background: none; border: 0; color: var(--text); text-decoration: underline; font-weight: 400; }
 .chosen { position: sticky; bottom: -32px; display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--line); }
 #chosen-text { min-width: 0; overflow-wrap: anywhere; }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 28px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.update button { padding: 7px 14px; }

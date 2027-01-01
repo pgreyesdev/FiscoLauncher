@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("fisco", {
   addMods: (ids: string[]) => ipcRenderer.invoke("mods-add", ids),
   play: () => ipcRenderer.invoke("play"),
   openFolder: () => ipcRenderer.invoke("open-folder"),
+  installUpdate: () => ipcRenderer.invoke("update-install"),
+  onUpdate: (fn: (u: unknown) => void) => ipcRenderer.on("update", (_e, u) => fn(u)),
   onProgress: (fn: (p: unknown) => void) => ipcRenderer.on("progress", (_e, p) => fn(p)),
   onPack: (fn: (p: unknown) => void) => ipcRenderer.on("pack", (_e, p) => fn(p)),
   onState: (fn: (s: unknown) => void) => ipcRenderer.on("state", (_e, s) => fn(s)),

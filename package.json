@@ -11,6 +11,9 @@
     "dist": "tsc && electron-builder --publish never"
   },
   "license": "MIT",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "electron": "^45.8.3",
@@ -59,6 +62,11 @@
         "AppImage"
       ],
       "category": "Game"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "pgreyesdev",
+      "repo": "FiscoLauncher"
     }
   }
 }

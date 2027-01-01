@@ -9,15 +9,17 @@ import { launch } from "./core/launch";
 import { cachedManifest, loadManifest, type PackManifest } from "./core/modpack";
 import { GamePaths } from "./core/paths";
 import { loadConfig, loadSettings, manifestAddress, maxMemoryMb, MIN_MEMORY_MB, saveSettings, serverAddress } from "./core/settings";
+import { installUpdate, startUpdater, type UpdateStatus } from "./updater";
 
 const settingsFile = path.join(app.getPath("userData"), "ajustes.json");
 const configFile = path.join(app.getAppPath(), "config", "launcher.json");
 const paths = new GamePaths(path.join(app.getPath("userData"), "juego"));
 
 let window: BrowserWindow | null = null;
+let update: UpdateStatus | null = null;
 let state: "idle" | "preparing" | "running" = "idle";
 
-function send(channel: "progress" | "state" | "pack", payload: unknown): void {
+function send(channel: "progress" | "state" | "pack" | "update", payload: unknown): void {
   if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
 }
 
@@ -112,6 +114,7 @@ ipcMain.handle("init", async () => {
     memory: { min: MIN_MEMORY_MB, max: maxMemoryMb() },
     version: app.getVersion(),
     state,
+    update,
   };
 });
 // Los errores se devuelven como dato: Electron añade texto técnico en inglés a las excepciones.
@@ -131,6 +134,10 @@ handle("mods-search", async (query) => searchMods(String(query), (await loadConf
 handle("mods-status", async () => serverStatus(await modCode()));
 handle("mods-review", async (ids) => reviewMods(await modCode(), ids));
 handle("mods-add", async (ids) => addMods(await modCode(), ids));
+ipcMain.handle("update-install", () => {
+  // A medias de una instalación no: el juego se quedaría sin terminar de preparar.
+  if (update?.ready && state !== "preparing") installUpdate();
+});
 ipcMain.handle("play", () => void play());
 ipcMain.handle("open-folder", async () => {
   mkdirSync(paths.root, { recursive: true });
@@ -144,7 +151,13 @@ if (!app.requestSingleInstanceLock()) {
     if (window?.isMinimized()) window.restore();
     window?.focus();
   });
-  void app.whenReady().then(createWindow);
+  void app.whenReady().then(() => {
+    createWindow();
+    startUpdater((s) => {
+      update = s;
+      send("update", s);
+    });
+  });
   app.on("activate", () => {
     if (!window) createWindow();
   });

@@ -62,7 +62,13 @@ npm run cli -- --user TuNombre --server mc.tudominio.es:25565 --manifest https:/
 Otras opciones: `--vanilla` (sin NeoForge), `--install-only` (no abre el juego), `--java ruta` y `--dir carpeta`.
 
 ## Instaladores
-GitHub Actions crea los de Windows, macOS y Linux en cada pull request y en `main`. Al subir una etiqueta como `v0.2.0` los deja en una release en borrador.
+GitHub Actions crea los de Windows, macOS y Linux en cada pull request y en `main`.
+
+Para publicar una versión, sube el número de `version` en `package.json` (`npm version --no-git-tag-version 0.3.1`) y llévalo a `main`. Se publica sola en [Releases](https://github.com/pgreyesdev/FiscoLauncher/releases/latest), siempre que `manifestUrl` esté puesto en `config/launcher.json`.
+
+En Windows, el launcher busca versiones nuevas al abrirse, las descarga y las instala al cerrarlo. El repositorio tiene que ser público. En macOS y Linux hay que descargar el instalador otra vez.
+
+Quien pueda escribir en este repositorio puede instalar programas en el PC de todos los jugadores: activa la verificación en dos pasos en GitHub.
 
 No están firmados, así que Windows y macOS avisan al abrirlos por primera vez.
 
@@ -71,6 +77,7 @@ En la carpeta de datos de la aplicación (`%APPDATA%\fiscolauncher` en Windows, 
 
 ## Estructura
 - `src/main.ts`, `src/preload.ts`: ventana de Electron y lo que puede pedir la interfaz
+- `src/updater.ts`: actualización automática en Windows
 - `ui/`: la interfaz
 - `src/core/game.ts`: orden de instalación completo
 - `src/core/java.ts`: descarga de Java desde Mojang

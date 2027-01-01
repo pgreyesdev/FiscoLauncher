@@ -23,6 +23,7 @@ function showMemory() {
 
 function showState({ state, message = "", error = false }) {
   $("play").disabled = state !== "idle";
+  $("update-install").disabled = state === "preparing";
   $("username").disabled = state !== "idle";
   $("play").textContent = { idle: "Jugar", preparing: "Preparando…", running: "Jugando" }[state];
   if (state !== "preparing") $("progress").hidden = true;
@@ -42,6 +43,15 @@ function showProgress({ done, total, label }) {
   }
 }
 
+function showUpdate(update) {
+  if (!update) return;
+  $("update").hidden = false;
+  $("update-install").hidden = !update.ready;
+  $("update-text").textContent = update.ready
+    ? `La versión ${update.version} del launcher está lista. Se instalará al cerrarlo.`
+    : `Descargando la versión ${update.version} del launcher…`;
+}
+
 function showPack({ name, minecraft, loader }) {
   $("pack-name").textContent = name;
   $("pack-version").textContent = `Minecraft ${minecraft}${loader ? ` con NeoForge ${loader}` : ""}`;
@@ -55,6 +65,7 @@ async function save(changes) {
 
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => showTab(tab.dataset.tab));
 $("memory").addEventListener("input", showMemory);
+$("update-install").addEventListener("click", () => api.installUpdate());
 $("open-folder").addEventListener("click", () => api.openFolder());
 
 $("play-form").addEventListener("submit", async (e) => {
@@ -84,6 +95,7 @@ $("settings-form").addEventListener("submit", async (e) => {
 api.onProgress(showProgress);
 api.onPack(showPack);
 api.onState(showState);
+api.onUpdate(showUpdate);
 
 api.init().then((d) => {
   settings = d.settings;
@@ -99,4 +111,5 @@ api.init().then((d) => {
   $("manifest").placeholder = d.defaultManifestUrl || "https://ejemplo.es/pack.json";
   showMemory();
   showState({ state: d.state });
+  showUpdate(d.update);
 }).catch((e) => say($("message"), `El launcher no pudo arrancar: ${e.message}`, true));
