@@ -65,6 +65,18 @@ async function save(changes) {
 
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => showTab(tab.dataset.tab));
 $("memory").addEventListener("input", showMemory);
+
+// Distant Horizons va mejor con 6 GB. Al activarlo se sube la memoria si el PC tiene 16 GB o más; a la vista,
+// para que el jugador pueda cambiarla antes de guardar. Con menos, no se toca: dejaría al sistema sin memoria.
+const DH_MEMORY_MB = 6144;
+$("distant-horizons").addEventListener("change", (e) => {
+  const memory = $("memory");
+  const enough = Number(memory.max) >= DH_MEMORY_MB * 1.5; // el máximo son tres cuartos de la memoria del PC
+  if (e.target.checked && enough && Number(memory.value) < DH_MEMORY_MB) {
+    memory.value = DH_MEMORY_MB;
+    showMemory();
+  }
+});
 $("update-install").addEventListener("click", () => api.installUpdate());
 $("open-folder").addEventListener("click", () => api.openFolder());
 
@@ -87,6 +99,7 @@ $("settings-form").addEventListener("submit", async (e) => {
     memoryMb: Number($("memory").value),
     joinServer: $("join").checked,
     shaders: $("shaders").checked,
+    distantHorizons: $("distant-horizons").checked,
     server: $("server").value,
     manifestUrl: $("manifest").value,
   });
@@ -108,6 +121,7 @@ api.init().then((d) => {
   $("memory").value = settings.memoryMb;
   $("join").checked = settings.joinServer;
   $("shaders").checked = settings.shaders;
+  $("distant-horizons").checked = settings.distantHorizons;
   $("server").value = settings.server;
   $("manifest").value = settings.manifestUrl;
   $("manifest").placeholder = d.defaultManifestUrl || "https://ejemplo.es/pack.json";

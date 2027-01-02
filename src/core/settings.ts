@@ -10,6 +10,8 @@ export interface Settings {
   joinServer: boolean;
   /** Instala Iris y un shader, solo en este PC. */
   shaders: boolean;
+  /** Instala Distant Horizons, solo en este PC. */
+  distantHorizons: boolean;
   server: string;
   manifestUrl: string;
 }
@@ -37,6 +39,7 @@ export function normalizeSettings(raw: unknown, maxMemory = maxMemoryMb()): Sett
     memoryMb: Math.min(maxMemory, Math.max(MIN_MEMORY_MB, memory)),
     joinServer: r.joinServer !== false,
     shaders: r.shaders === true,
+    distantHorizons: r.distantHorizons === true,
     server: text(r.server),
     manifestUrl: text(r.manifestUrl),
   };

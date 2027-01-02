@@ -15,6 +15,7 @@ El jugador escribe su nombre y pulsa **Jugar**: el launcher descarga Java 21, Mi
 - [x] Instaladores para Windows, macOS y Linux
 - [x] Solicitar mods para el servidor desde el launcher
 - [x] Shaders opcionales para cada jugador (Iris)
+- [x] Ver más lejos, opcional para cada jugador (Distant Horizons)
 - [ ] Login con Microsoft (opcional)
 
 ## Pedir mods
@@ -22,6 +23,9 @@ En la pestaña **Mods** cualquier jugador invitado ve el catálogo de Modrinth y
 
 ## Shaders
 Cada jugador los activa en **Ajustes**. El launcher añade [Iris](https://modrinth.com/mod/iris) y el shader [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) solo en su PC, sin tocar el servidor. Otros shaders (`.zip`) van en `juego/shaderpacks/` y se eligen dentro del juego. Las versiones están fijadas en `src/core/shaders.ts`: si cambias la versión de Sodium del servidor, comprueba que Iris sigue funcionando.
+
+## Ver más lejos
+Cada jugador lo activa en **Ajustes**. El launcher añade [Distant Horizons](https://modrinth.com/mod/distanthorizons) solo en su PC, y dibuja a lo lejos el terreno por el que ya ha pasado. **No lo pongas en el servidor:** enviaría a todos terreno que no han visitado, con las bases de los demás. Lo guardado está en `juego/Distant_Horizons_server_data/` y se puede borrar si ocupa mucho. Al activarlo, la memoria sube a 6 GB si el PC tiene 16 GB o más. La versión y los ajustes de serie están en `src/core/distanthorizons.ts`.
 
 ## Conectarlo a tu servidor
 Lo que viene de serie para todos los jugadores está en `config/launcher.json`. Pon en `manifestUrl` la dirección que da `./servidor.sh mods` (el servidor crea el manifiesto solo) y vuelve a generar los instaladores. Cada jugador puede cambiar esa dirección y la del servidor en **Ajustes**.
@@ -69,7 +73,7 @@ npm run cli -- --user TuNombre
 npm run cli -- --user TuNombre --server mc.tudominio.es:25565 --manifest https://tudominio.es/pack.json
 ```
 
-Otras opciones: `--vanilla` (sin NeoForge), `--shaders`, `--install-only` (no abre el juego), `--java ruta` y `--dir carpeta`.
+Otras opciones: `--vanilla` (sin NeoForge), `--shaders`, `--distant-horizons`, `--install-only` (no abre el juego), `--java ruta` y `--dir carpeta`.
 
 ## Instaladores
 GitHub Actions crea los de Windows, macOS y Linux en cada pull request y en `main`.
@@ -95,6 +99,7 @@ En la carpeta de datos de la aplicación (`%APPDATA%\fiscolauncher` en Windows, 
 - `src/core/minecraft.ts`: versiones de Mojang, librerías, assets y herencia de versiones
 - `src/core/modpack.ts`: manifiesto del pack y sincronización de mods
 - `src/core/shaders.ts`: Iris y el shader de serie, para quien los active
+- `src/core/distanthorizons.ts`: Distant Horizons, para quien lo active
 - `src/core/requestmods.ts`: catálogo de Modrinth y solicitudes de mods
 - `src/core/pinned.ts`: conexión cifrada con el servidor comprobando su certificado
 - `src/core/launch.ts`: construye el comando de Java
