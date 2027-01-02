@@ -14,6 +14,7 @@ const { loadManifest, syncMods, validateManifest } = require("../dist/core/modpa
 const { neoforgeInstallerUrl } = require("../dist/core/neoforge");
 const { GamePaths } = require("../dist/core/paths");
 const { installShader, withIris } = require("../dist/core/shaders");
+const { configureDistantHorizons, withDistantHorizons } = require("../dist/core/distanthorizons");
 const { normalizeSettings, serverAddress } = require("../dist/core/settings");
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
@@ -152,6 +153,19 @@ test("mods: descarga los que faltan, borra los que sobran y comprueba el SHA1", 
   await assert.rejects(syncMods(paths, { ...pack, mods: [{ ...mod, file: "otro.jar", sha1: "0".repeat(40) }] }), /SHA1/);
 });
 
+test("Distant Horizons: se añade una vez, solo en 1.21.1, y respeta la configuración del jugador", async () => {
+  const con = withDistantHorizons({ ...pack, minecraft: "1.21.1", mods: [] });
+  assert.match(con.mods[0].file, /^DistantHorizons-/);
+  assert.equal(withDistantHorizons(con), con);
+  assert.throws(() => withDistantHorizons({ ...pack, minecraft: "1.21.4", mods: [] }), /Desactívalo en Ajustes/);
+  const config = path.join(paths.root, "config", "DistantHorizons.toml");
+  await configureDistantHorizons(paths);
+  assert.match(fs.readFileSync(config, "utf8"), /enableAutoUpdater = false/);
+  fs.writeFileSync(config, "otra = 1");
+  await configureDistantHorizons(paths);
+  assert.equal(fs.readFileSync(config, "utf8"), "otra = 1");
+});
+
 test("shaders: Iris solo si se activa, y respeta el shader que elija el jugador", async () => {
   const sodium = { file: "sodium-neoforge-0.8.15+mc1.21.1.jar", url: "https://m/sodium.jar", sha1: "0".repeat(40) };
   const con = withIris({ ...pack, mods: [sodium] });
@@ -187,7 +201,7 @@ test("manifiesto: usa la copia guardada solo para la misma dirección", async ()
 
 test("ajustes: valores por defecto, límites y servidor", () => {
   const s = normalizeSettings({ memoryMb: 99999, username: " Pablo " }, 8192);
-  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, shaders: false, server: "", manifestUrl: "" });
+  assert.deepEqual(s, { username: "Pablo", memoryMb: 8192, joinServer: true, shaders: false, distantHorizons: false, server: "", manifestUrl: "" });
   const withServer = { ...pack, server: { host: "mc.x.es" } };
   assert.equal(serverAddress(s, withServer), "mc.x.es:25565");
   assert.equal(serverAddress({ ...s, server: "otro" }, withServer), "otro");
